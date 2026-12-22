@@ -59,6 +59,6 @@ test('cliente desliga a meio: fecha com resumo, sem contar a espera, e só depoi
   const guarda = trata; trata = rapido;
   let r = await abre(); guiao = [texto('Para quantas pessoas?')]; await new Promise(z => setTimeout(z, 250)); r = await segue(r, 'quero uma mesa');
   await new Promise(z => setTimeout(z, 250)); assert.strictEqual((await ultima()).fim, null);
-  await Promise.all(fundo2); const c = await ultima(); assert.strictEqual(c.resumo.resultado, 'Informação dada'); assert.ok(c.resumo.texto); assert.ok(c.fim - c.inicio < 400, 'duração ' + (c.fim - c.inicio));
+  await Promise.all(fundo2); const c = await ultima(); assert.strictEqual(c.resumo.resultado, 'Desligada pelo cliente'); assert.match(c.resumo.texto, /nada ficou registado. Disse: "quero uma mesa"/); assert.ok(c.fim - c.inicio < 400, 'duração ' + (c.fim - c.inicio));
   assert.match((await segue(r, 'quatro')).x, /já terminou.*<Hangup/); trata = guarda;
 });

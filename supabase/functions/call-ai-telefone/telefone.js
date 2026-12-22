@@ -30,6 +30,7 @@ const doc = x => `<?xml version="1.0" encoding="UTF-8"?><Response>${x}</Response
 /* `base` é o endereço público desta função; `depois` corre trabalho sem atrasar a resposta */
 export function cria(sql, chave, { base, depois, api = 'https://generativelanguage.googleapis.com/v1beta', prazo = PRAZO, abandono = 75000 }) {
   const voz = criaVoz(sql, chave, { Erro, UUID, agora, origemDe: async () => 'telefone' });
+  const semIA = criaVoz(sql, undefined, { Erro, UUID, agora, origemDe: async () => 'telefone' });
   const pergunta = (k, id, n, texto) => doc(`<Gather input="speech" language="pt-PT" speechModel="experimental_conversations" speechTimeout="1" timeout="6" actionOnEmptyResult="true" method="POST" hints="${xml(PISTAS)}" action="${xml(`${base}?k=${k}&id=${id}&n=${n}`)}">${diz(texto)}</Gather>`);
   const adeus = t => doc(diz(t) + '<Hangup/>');
 
@@ -38,8 +39,10 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
   async function fechaParada(id, passo) {
     const [l] = await sql`select linhas, ultima from call_ai.chamadas where id = ${id} and turnos = ${passo} and fim is null`;
     if (!l) return;
-    await voz.fechar({ id, linhas: l.linhas, dados: [] });
-    await sql`update call_ai.chamadas set fim = ${l.ultima}, ultima = ${l.ultima} where id = ${id}`;
+    // sem IA: numa conversa a meio, ela chegou a dar por confirmada uma reserva que não foi feita
+    const { resumo } = await semIA.fechar({ id, linhas: l.linhas, dados: [] }), falas = l.linhas.filter(x => x.quem === 'Cliente').map(x => `"${x.texto}"`);
+    if (falas.length && !resumo.feito.length) Object.assign(resumo, { resultado: 'Desligada pelo cliente', texto: limpa(`O cliente desligou antes do fim e nada ficou registado. Disse: ${falas.join('; ')}.`, 500) });
+    await sql`update call_ai.chamadas set resumo = ${sql.json(resumo)}, fim = ${l.ultima}, ultima = ${l.ultima} where id = ${id}`;
   }
   const vigia = (id, passo) => depois(new Promise(r => setTimeout(r, abandono)).then(() => fechaParada(id, passo)).catch(x => console.error('parada', x.message)));
   /* rede de segurança, se o servidor tiver parado antes de fechar alguma */
