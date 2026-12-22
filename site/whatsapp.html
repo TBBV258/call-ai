@@ -1,49 +1,50 @@
 <!DOCTYPE html>
 <html lang="pt">
 <head>
-<title>Linha do WhatsApp, Call AI</title>
+<title>Linha do WhatsApp, Walaka Voice AI</title>
 <meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icone.png?v=0">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;600;700&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@600;700&display=swap">
+<link rel="stylesheet" href="estilo.css?v=0">
 <style>
-:root{color-scheme:light;--t:#12312a;--v:#0f5f49;--l:#d5ded9;--f:#f5f8f6}
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--f);color:var(--t);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
-main{max-width:680px;margin:0 auto;padding:32px 16px 64px;display:grid;gap:20px}
-h1{font-size:28px;line-height:1.2;margin:0}h2{font-size:18px;margin:0}p{margin:0}a{color:var(--v)}
-section,form{background:#fff;border:1px solid var(--l);border-radius:12px;padding:20px;display:grid;gap:14px}
-label{display:grid;gap:4px;font-weight:600}input,select{font:inherit;padding:10px;border:1px solid #8ba298;border-radius:8px;background:#fff;color:inherit;width:100%}
-button{font:inherit;font-weight:600;padding:12px 18px;border:0;border-radius:8px;background:var(--v);color:#fff;cursor:pointer;justify-self:start}
-button.nu{background:none;color:var(--v);border:1px solid var(--v)}button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:3px solid #ffb224;outline-offset:2px}
-code{background:var(--f);border:1px solid var(--l);border-radius:6px;padding:6px 8px;display:block;overflow-wrap:anywhere;user-select:all}
-#estado{font-size:22px;font-weight:700}#erro{color:#a3231a;font-weight:600}#erro:empty{display:none}
-#conversa{display:grid;gap:8px;max-height:360px;overflow:auto}#conversa p{overflow-wrap:anywhere}
-.nota{color:#4b645b;font-size:15px}
+#abas{display:none}
+.wa{max-width:760px}.wa>.cx{padding:28px;display:grid;gap:16px}.wa .bt{justify-self:start}.wa .cimo{border-bottom:1px solid var(--linha);padding-bottom:16px}
+.wa code{font:400 14px/1.5 "Red Hat Mono",monospace;background:var(--azul1);border:1px solid var(--linha);border-radius:8px;padding:10px 14px;overflow-wrap:anywhere;user-select:all}
+.wa .conversa{max-height:420px}.wa .conversa:empty{display:none}
 </style>
 </head>
 <body>
+<header class="topo"><div class="lim"><a class="marca" href="./" aria-label="Walaka Voice AI, página inicial"><img src="marca.png?v=0" width="320" height="185" alt=""><span><b>WALAKA</b><small>VOICE AI</small></span></a><nav id="abas" class="abas" hidden></nav>
+<div class="dir"><a href="./">Página de chamada</a><a href="equipa.html">Área da equipa</a><button class="bt nu so" id="sair">Sair</button></div></div></header>
 <main>
-<div><h1>Linha do WhatsApp</h1><p class="nota">O agente atende aqui as chamadas feitas para o número de teste.</p></div>
-<p id="erro" role="alert"></p>
-<form id="entrar" hidden><h2>Entrar</h2><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Palavra-passe<input id="senha" type="password" autocomplete="current-password" required></label><button>Entrar</button><p class="nota">É a conta da <a href="equipa.html">área da equipa</a>. Lá também pode recuperar a palavra-passe.</p></form>
-<section id="segredos" hidden><h2>Faltam os segredos da Meta</h2><p>No Supabase, em Edge Functions, Secrets, guarde <b>WHATSAPP_TOKEN</b> e <b>WHATSAPP_APP_SECRET</b>. Depois recarregue esta página.</p></section>
-<form id="config" hidden><h2>Ligar o número</h2>
+<section class="lim porta" id="porta">
+<form id="entrar" class="cx"><h1>Linha do WhatsApp</h1><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Palavra-passe<input id="senha" type="password" autocomplete="current-password" required></label><button class="bt">Entrar</button><button type="button" class="bt nu" id="esqueci">Esqueci-me da palavra-passe</button><p class="nada">É a conta da área da equipa, a mesma do recolixo.</p></form>
+<form id="nova" class="cx" hidden><h1>Nova palavra-passe</h1><label>Escolha uma palavra-passe<input id="nova1" type="password" autocomplete="new-password" minlength="10" required></label><label>Repita a palavra-passe<input id="nova2" type="password" autocomplete="new-password" minlength="10" required></label><button class="bt">Guardar e entrar</button><p class="nada">Pelo menos 10 caracteres. Passa a valer também no recolixo.</p></form>
+<p id="aviso" role="status"></p>
+</section>
+<p class="lim mau" id="msg" role="alert"></p>
+<div class="lim painel wa" id="dentro" hidden>
+<div><h1>Linha do WhatsApp</h1><p class="nada">O agente atende aqui as chamadas feitas para o número de teste.</p></div>
+<section class="cx" id="segredos" hidden><h2>Faltam os segredos da Meta</h2><p>No Supabase, em Edge Functions, Secrets, guarde <b>WHATSAPP_TOKEN</b> e <b>WHATSAPP_APP_SECRET</b>. Depois recarregue esta página.</p></section>
+<form class="cx" id="config" hidden><h2>Ligar o número</h2>
 <p>1. Na aplicação da Meta, abra a configuração dos webhooks, cole estes dois valores e subscreva o campo <b>calls</b>.</p>
 <label>Callback URL<code id="url"></code></label><label>Verify token<code id="verifica"></code></label>
 <p>2. Copie os dois identificadores da página de teste da API.</p>
 <label>Phone number ID<input id="numero" inputmode="numeric" required></label><label>WhatsApp Business Account ID<input id="conta" inputmode="numeric" required></label>
-<button>Ativar chamadas</button></form>
-<section id="linha" hidden>
-<p id="estado" role="status">Linha fechada</p>
+<button class="bt">Ativar chamadas</button></form>
+<section class="cx" id="linha" hidden>
+<div class="cimo"><h2 id="estado" role="status">Linha fechada</h2><button class="bt" id="abrir">Abrir a linha</button></div>
 <label>Quem atende<select id="setor"><option value="restaurante">Restaurante Mafurra</option><option value="clinica">Clínica Baobá</option><option value="oficina">Auto Zambeze</option><option value="distribuidora">Embondeiro, gás e água</option><option value="hotel">Hotel Maré Alta</option></select></label>
-<button id="abrir">Abrir a linha</button>
-<p class="nota">Deixe esta página aberta enquanto testa. Não é preciso microfone no computador.</p>
-<div id="conversa" aria-live="polite"></div>
-<button type="button" class="nu" id="mudar">Mudar a configuração</button>
+<p class="nada">Deixe esta página aberta enquanto testa. Não é preciso microfone no computador.</p>
+<div class="conversa" id="conversa" aria-live="polite"></div>
+<button type="button" class="bt nu" id="mudar">Mudar a configuração</button>
 </section>
-</main>
-<script src="config.js"></script>
-<script src="whatsapp.js"></script>
+</div></main>
+<script src="config.js?v=0"></script>
+<script src="sessao.js?v=0"></script>
+<script src="whatsapp.js?v=0"></script>
 </body>
 </html>

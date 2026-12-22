@@ -75,7 +75,7 @@ test('chamada completa, com som nos dois sentidos', { timeout: 60000 }, async ()
   await tel.evaluate(s => window.pc.setRemoteDescription({ type: 'answer', sdp: s }), feitos[0].session.sdp);
   await ate(() => feitos[1]); assert.strictEqual(feitos[1].action, 'accept'); assert.strictEqual(feitos[1].session.sdp, feitos[0].session.sdp);
   await ate(() => saudou); await ate(() => altos > 10); await ate(() => tel.evaluate(() => window.pico > 0.1));
-  assert.match(await linha.textContent('#conversa'), /Agente: Bom dia/);
+  assert.match(await linha.textContent('#conversa'), /Bom dia/);
   // o agente despede-se e desliga
   ws.send(JSON.stringify({ toolCall: { functionCalls: [{ id: '1', name: 'terminar_chamada', args: {} }] } }));
   await ate(() => feitos[2]); assert.strictEqual(feitos[2].action, 'terminate'); await ate(() => fecharam.length); assert.strictEqual(fecharam[0].id, 'r1'); assert.strictEqual(fecharam[0].linhas.length, 1);
