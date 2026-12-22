@@ -19,7 +19,7 @@ Empresas, preços, horários e instruções do agente: `setores.js`.
 A versão simples, por guião e sem IA, está em `simples.html`, `logica.js` e `motor.js`.
 
 ## Segurança
-- Segredo no Supabase: `GEMINI_API_KEY`.
+- Segredo no Supabase: `GEMINI_API_KEY` (também aceita o nome `Gemini API Key`).
 - As chaves públicas do Supabase não leem o esquema `call_ai`. Na área da equipa entra-se com uma conta do Supabase Auth do projeto recolixo, e só passam as contas listadas em `call_ai.admins`.
 - A transcrição é enviada pelo navegador de quem liga. Serve para demonstração, não como prova.
 - Limites: 20 chamadas de voz por hora por IP, 300 por dia, 8 minutos cada. Apagadas ao fim de 30 dias, quando entra uma chamada nova.

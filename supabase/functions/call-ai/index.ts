@@ -10,7 +10,7 @@ const utilizador = async (t: string) => {
   const u = await r.json();
   return u.id && u.email_confirmed_at ? { id: u.id } : null;
 };
-const trata = cria(sql, Deno.env.get('GEMINI_API_KEY'), utilizador);
+const trata = cria(sql, (Deno.env.get('GEMINI_API_KEY') ?? Deno.env.get('Gemini API Key'))?.trim(), utilizador);
 const ORIGENS = ['https://tbbv258.github.io', 'http://localhost:8091'];
 
 Deno.serve(async (q: Request) => {
