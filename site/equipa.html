@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Área da equipa, Embondeiro</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main class="equipa" style="grid-template-columns:minmax(0,1fr);min-height:0">
+<header><h1>Chamadas recebidas</h1><a href="./">Página de chamada</a></header>
+<form id="entrar"><label>Código da equipa<input id="cod" type="password" autocomplete="current-password" required></label><button>Entrar</button></form>
+<div id="lista" hidden><div class="bt"><button id="atualiza">Atualizar</button><button id="sair">Sair</button></div><ul id="calls"></ul></div>
+<p class="erro" id="msg" role="alert"></p>
+</main>
+<script src="config.js"></script>
+<script src="equipa.js"></script>
+</body>
+</html>
