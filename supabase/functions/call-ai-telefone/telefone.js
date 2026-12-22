@@ -3,12 +3,12 @@
    5 segundos por resposta e corta a chamada ao fim de 10 passos. */
 import { criaVoz } from '../call-ai/voz.js';
 import { paraChamada } from '../call-ai/empresas.js';
-import { SETORES, instrucoes, ferramentas, limpa } from '../call-ai/setores.js';
+import { SETORES, instrucoes, ferramentas, iso, limpa } from '../call-ai/setores.js';
 
 export class Erro extends Error { constructor(estado, texto) { super(texto); this.estado = estado; } }
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const agora = () => new Date(Date.now() + 2 * 36e5); // Moçambique é sempre UTC+2
-const PRAZO = 4000, PASSOS = 8, POR_DIA = 60;
+const PRAZO = 3400, PASSOS = 8, POR_DIA = 60;
 const MODELOS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'];
 const VOZ = 'Polly.Ines-Neural'; // português de Portugal; não há voz moçambicana
 const PISTAS = 'M-Pesa,e-Mola,meticais,Maputo,Matola,Polana,Sommerschield,Malhangalene,Costa do Sol,Xipamanine,Zimpeto,Machava,matapa,botija de gás,garrafão de água,reservar mesa,marcar consulta,limpeza dentária,revisão,reboque,quarto duplo';
@@ -20,6 +20,8 @@ NESTA CHAMADA
 - O que o cliente diz chega transcrito e pode ter erros. Interpreta pelo sentido; se for importante e ambíguo, confirma.
 - Nunca digas que vais ver ou verificar: chama logo a ferramenta, sem texto, e responde já com o resultado.
 - A chamada é curta: junta perguntas simples numa só frase quando fizer sentido.`;
+const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const dia = d => { const x = new Date(d + 'T00:00:00Z'); return isNaN(x) ? '' : DIAS[x.getUTCDay()]; };
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const xml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
 const diz = t => `<Say voice="${VOZ}" language="pt-PT">${xml(t)}</Say>`;
@@ -48,7 +50,7 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
     return await Promise.any([um, dois]);
   }
 
-  async function comeca(k, setor, tel, ouvido) {
+  async function comeca(k, setor, tel, ouvido, ate) {
     const s = Object.hasOwn(SETORES, setor) ? SETORES[setor] : null;
     if (!s) throw new Erro(400, 'Setor inválido.');
     const empresa = await paraChamada(sql, Erro, UUID, { setor });
@@ -59,11 +61,10 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
     const linhas = [{ quem: 'Agente', texto: ola, t: 0 }];
     const [c] = await sql`insert into call_ai.chamadas (origem, setor, empresa, empresa_id, tel, estado, linhas) values ('telefone', ${setor}, ${s.nome}, ${empresa?.id ?? null}, ${tel}, ${sql.json(estado)}, ${sql.json(linhas)}) returning id`;
     // com a saudação já dita por um TwiML colado na Twilio, a chamada chega aqui com a primeira fala do cliente
-    return ouvido ? turno(k, c.id, 1, ouvido) : pergunta(k, c.id, 1, ola);
+    return ouvido ? turno(k, c.id, 1, ouvido, ate) : pergunta(k, c.id, 1, ola);
   }
 
-  async function turno(k, id, n, ouvido) {
-    const ate = Date.now() + prazo;
+  async function turno(k, id, n, ouvido, ate) {
     if (!UUID.test(id)) throw new Erro(400, 'Chamada inválida.');
     const [l] = await sql`select *, extract(epoch from now() - inicio)::float8 as seg from call_ai.chamadas where id = ${id} and origem = 'telefone' and inicio > now() - interval '15 minutes'`;
     if (!l) throw new Erro(404, 'Esta chamada não existe.');
@@ -80,11 +81,11 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
       e.vazios = 0; if (!repete) linhas.push({ quem: 'Cliente', texto: ouvido, t });
       e.historia.push({ role: 'user', parts: [{ text: ouvido }] });
       const nota = n >= PASSOS - 1 ? '\n- A chamada está quase no limite de tempo: conclui já e despede-te.' : '';
-      const instr = instrucoes(s, agora()).split('\n').filter(x => !x.includes('captar')).join('\n') + TELEFONE + nota;
+      const instr = instrucoes(s, agora()).split('\n').filter(x => !x.includes('captar')).join('\n') + TELEFONE + `\n- Nas ferramentas, copia a data do CALENDÁRIO, com o ano. Hoje é ${iso(agora())}.` + nota;
       const tools = ferramentas(s).map(x => ({ functionDeclarations: x.functionDeclarations.filter(f => f.name !== 'captar').map(({ behavior: _, ...f }) => f) }));
       const inicio = e.historia.length;
       try {
-        for (let volta = 0; volta < 3 && !fala; volta++) {
+        for (let volta = 0; volta < 4 && !fala; volta++) {
           const c = await pensa({ systemInstruction: { parts: [{ text: instr }] }, contents: e.historia, tools, generationConfig: { temperature: 0.4, maxOutputTokens: 300 } }, ate);
           e.historia.push(c);
           const texto = limpa(c.parts.filter(p => p.text && !p.thought).map(p => p.text).join('').replace(/[*_#`]|\{[^{}]*\}|<[^<>]*>/g, ' '), 600), pedidos = c.parts.filter(p => p.functionCall).map(p => p.functionCall);
@@ -95,7 +96,10 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
             if (f.name === 'terminar_chamada') { fim = {}; fala ||= texto || 'Obrigado pela sua chamada. Até breve.'; }
             else if (f.name === 'passar_a_pessoa') { fim = { passou: true, motivo: limpa(f.args?.motivo, 200) }; fala = texto || 'Vou passar o seu pedido a uma pessoa da equipa, que o contacta. Obrigado.'; }
             else {
-              r = await voz.ferramenta({ id, nome: f.name, args: f.args });
+              // o modelo às vezes troca o ano: não se marca nem se responde sobre um dia que já passou
+              const data = f.args?.data, hoje = iso(agora());
+              r = data && data < hoje ? { erro: `${data} já passou. Hoje é ${dia(hoje)}, ${hoje}. Copia a data certa do CALENDÁRIO e chama outra vez.` } : await voz.ferramenta({ id, nome: f.name, args: f.args });
+              if (data && !r.erro) r = { ...r, dia: dia(data) };
               // com o registo feito, responde logo: não se arrisca o prazo depois de gravar
               if (r.ok && f.name === 'registar') fala = `Já está registado, com o número ${[...r.numero].join(', ')}. Posso ajudar em mais alguma coisa?`;
             }
@@ -119,6 +123,7 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
 
   return async q => {
     const u = new URL(q.url), p = i => u.searchParams.get(i) ?? '', sai = (x, status = 200) => new Response(x, { status, headers: { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-store' } });
+    const ate = Date.now() + prazo;
     try {
       if (!['POST', 'GET'].includes(q.method)) throw new Erro(405, 'Pedido recusado.');
       const k = p('k'), [l] = await sql`select chave_sha256 from call_ai.tel_linha`;
@@ -126,9 +131,9 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
       const corpo = q.method === 'POST' ? await q.text() : '';
       if (corpo.length > 50000) throw new Erro(413, 'Pedido demasiado grande.');
       const f = new URLSearchParams(corpo || u.search), n = Number(p('n'));
-      if (!p('id')) return sai(await comeca(k, p('s') || 'restaurante', limpa(/^outbound/.test(f.get('Direction') ?? '') ? f.get('To') : f.get('From'), 30), limpa(f.get('SpeechResult'), 500)));
+      if (!p('id')) return sai(await comeca(k, p('s') || 'restaurante', limpa(/^outbound/.test(f.get('Direction') ?? '') ? f.get('To') : f.get('From'), 30), limpa(f.get('SpeechResult'), 500), ate));
       if (!Number.isInteger(n) || n < 1 || n > 20) throw new Erro(400, 'Pedido inválido.');
-      return sai(await turno(k, p('id'), n, limpa(f.get('SpeechResult'), 500)));
+      return sai(await turno(k, p('id'), n, limpa(f.get('SpeechResult'), 500), ate));
     } catch (e) {
       if (e instanceof Erro && e.estado !== 429) return sai(doc('<Reject/>'), e.estado);
       console.error(e);

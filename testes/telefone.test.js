@@ -31,9 +31,13 @@ test('pedido completo: pergunta, regista, despede-se e fecha', async () => {
   guiao = [chama('terminar_chamada', {})]; r = await segue(r, 'é tudo'); assert.match(r.x, /<Hangup\/>/); await Promise.all(fundo);
   const c = await ultima(); assert.ok(c.fim); assert.strictEqual(c.tel, '+258840000000'); assert.strictEqual(c.resumo.resultado, 'Pedido registado'); assert.strictEqual(c.linhas.length, 7);
 });
+test('data do ano errado volta ao modelo com a data de hoje', async () => {
+  const r = await abre(); guiao = [chama('ver_vagas', { data: '2020-01-03' }), texto('Um segundo sentido.')]; await segue(r, 'mesa para sexta');
+  assert.match(pedidos.at(-1).contents.at(-1).parts[0].functionResponse.response.erro, /já passou/);
+});
 test('vagas em duas voltas, e o segundo modelo entra se o primeiro falhar', async () => {
-  let r = await abre(); guiao = [chama('ver_vagas', { data: '2026-01-01' }), texto('Tenho às vinte horas.')]; r = await segue(r, 'mesa para sexta'); assert.match(r.x, /vinte horas/);
-  assert.ok(pedidos.at(-1).contents.at(-1).parts[0].functionResponse);
+  let r = await abre(); guiao = [chama('ver_vagas', { data: '2099-01-01' }), texto('Tenho às vinte horas.')]; r = await segue(r, 'mesa para sexta'); assert.match(r.x, /vinte horas/);
+  assert.strictEqual(pedidos.at(-1).contents.at(-1).parts[0].functionResponse.response.dia, 'quinta-feira');
   guiao = [{ erro: 503 }, texto('Com certeza.')]; r = await segue(r, 'pode ser'); assert.match(r.x, /Com certeza/);
 });
 test('IA parada: ganha tempo, volta a tentar e só depois pede para repetir', async () => {
