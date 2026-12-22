@@ -1,11 +1,11 @@
 const $ = i => document.getElementById(i), el = (t, txt, cls) => { const e = document.createElement(t); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
 const SETORES = [
-  ['restaurante', 'Restaurante', 'Restaurante Mafurra', 'Queria uma mesa para quatro, na sexta às oito da noite.'],
-  ['clinica', 'Clínica', 'Clínica Baobá', 'Quanto custa uma limpeza dentária? Tem vaga amanhã de manhã?'],
-  ['oficina', 'Oficina', 'Auto Zambeze', 'O meu carro não pega. Estou parado na Matola.'],
-  ['distribuidora', 'Gás e água', 'Embondeiro', 'Quero duas botijas de gás para a Malhangalene.'],
-  ['hotel', 'Hotel', 'Hotel Maré Alta', 'Do you have a double room for this weekend?'],
-  ['propria', 'A sua empresa', 'A sua empresa', 'Pergunte o que um cliente seu perguntaria.'],
+  ['restaurante', 'Restaurante', 'Restaurante Mafurra', 'Queria uma mesa para quatro, na sexta às oito da noite.', 'Reservas de mesa, horários e pedidos especiais.'],
+  ['clinica', 'Clínica', 'Clínica Baobá', 'Quanto custa uma limpeza dentária? Tem vaga amanhã de manhã?', 'Consultas, preços e marcações.'],
+  ['oficina', 'Oficina', 'Auto Zambeze', 'O meu carro não pega. Estou parado na Matola.', 'Revisões, avarias e reboque.'],
+  ['distribuidora', 'Gás e água', 'Embondeiro', 'Quero duas botijas de gás para a Malhangalene.', 'Entregas de gás e água ao domicílio.'],
+  ['hotel', 'Hotel', 'Hotel Maré Alta', 'Do you have a double room for this weekend?', 'Quartos, tarifas e reservas.'],
+  ['propria', 'A sua empresa', 'A sua empresa', 'Pergunte o que um cliente seu perguntaria.', 'O agente atende com a informação que escrever.'],
 ];
 let setor = SETORES[0], ch = null;
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -13,6 +13,7 @@ const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart
 /* ---- ecrã ---- */
 function escolhe(s) {
   setor = s; for (const b of $('setores').children) b.setAttribute('aria-pressed', b.dataset.s === s[0]);
+  $('descricao').textContent = s[4]; $('dica').textContent = 'Microfone em espera. Prima "Ligar agora" para iniciar.';
   $('propria').hidden = s[0] !== 'propria'; $('empresa').textContent = s[2]; $('estado').textContent = 'Pronto para atender'; $('relogio').textContent = '0:00';
   const v = el('div', null, 'vazio'); v.append(el('b', 'Ligue e experimente dizer'), el('p', `"${s[3]}"`)); $('conversa').replaceChildren(v); document.querySelector('.fone').classList.add('parado');
   $('dados').replaceChildren(); $('registo').replaceChildren(); $('sem-dados').hidden = $('sem-registo').hidden = false; erro();
@@ -40,7 +41,7 @@ class Chamada {
     this.saida = this.ctx.createAnalyser(); this.saida.fftSize = 256; this.saida.connect(this.ctx.destination);
     this.estado('A ligar…');
     const micro = this.microfone().catch(e => { this.semMicro = e.name; });
-    const p = await pede('abrir', { setor: setor[0], ...(setor[0] === 'propria' && { empresa: { nome: $('p-nome').value, oque: $('p-oque').value, factos: $('p-factos').value } }) });
+    const p = await pede('abrir', { setor: setor[0], ...(setor[0] === 'empresa' && { id: setor[5] }), ...(setor[0] === 'propria' && { empresa: { nome: $('p-nome').value, oque: $('p-oque').value, factos: $('p-factos').value } }) });
     this.id = p.id; $('empresa').textContent = p.empresa; await micro;
     if (this.semMicro) erro(this.semMicro === 'NotAllowedError' ? 'O microfone não está autorizado. Autorize-o junto ao endereço da página e ligue de novo, ou continue por escrito.' : 'Não consegui usar o microfone. Continue por escrito ou ligue outro.');
     if (this.fim) return;
@@ -100,8 +101,8 @@ class Chamada {
     const r = (await Promise.all(fs.map(async f => {
       const a = f.args || {}; let response = { ok: true }, extra = {};
       if (f.name === 'captar') { capta(a.campo, a.valor); extra = { scheduling: 'SILENT' }; if (so) { this.presos.push({ id: f.id, name: f.name, response }); return null; } }
-      else if (f.name === 'terminar_chamada') { this.acaba = true; setTimeout(() => this.verifica(), 4000); }
-      else if (f.name === 'passar_a_pessoa') { this.passou = String(a.motivo || 'Pedido do cliente').slice(0, 200); this.acaba = true; setTimeout(() => this.verifica(), 4000); }
+      else if (f.name === 'terminar_chamada') { this.acaba = true; if (this.falou) extra = { scheduling: 'SILENT' }; setTimeout(() => this.verifica(), 4000); }
+      else if (f.name === 'passar_a_pessoa') { this.passou = String(a.motivo || 'Pedido do cliente').slice(0, 200); this.acaba = true; if (this.falou) extra = { scheduling: 'SILENT' }; setTimeout(() => this.verifica(), 4000); }
       else {
         this.estado(f.name === 'ver_vagas' ? 'A ver a agenda' : 'A registar');
         try { response = await pede('ferramenta', { id: this.id, nome: f.name, args: a }); } catch { response = { erro: 'o sistema não respondeu; oferece-te para anotar um recado' }; }
@@ -125,7 +126,7 @@ class Chamada {
     catch { sem.textContent = 'Não consegui guardar o resumo desta chamada.'; }
   }
 }
-function botoes(v) { if (v) document.querySelector('.fone').classList.remove('parado'); $('ligar-bt').textContent = v ? 'Desligar' : 'Ligar agora'; $('ligar-bt').className = 'bt ' + (v ? 'cai' : 'sol'); $('escreve').hidden = !v; for (const b of $('setores').children) b.disabled = v; for (const i of $('propria').elements) i.disabled = v; }
+function botoes(v) { if (v) document.querySelector('.fone').classList.remove('parado'); $('ligar-bt').lastElementChild.textContent = v ? 'Desligar' : 'Ligar agora'; $('ligar-bt').firstElementChild.textContent = v ? 'call_end' : 'call'; $('ligar-bt').className = v ? 'bt cai' : 'bt'; $('dica').textContent = v ? 'Fale normalmente. Pode interromper o agente.' : 'Chamada terminada. Prima "Ligar agora" para outra.'; $('escreve').hidden = !v; for (const b of $('setores').children) b.disabled = v; for (const i of $('propria').elements) i.disabled = v; }
 $('ligar-bt').onclick = async () => {
   if (ch) return ch.desliga();
   if (setor[0] === 'propria' && ($('p-nome').value.trim().length < 2 || $('p-factos').value.trim().length < 10)) return erro('Escreva o nome da empresa e o que o agente deve saber sobre ela.');
@@ -136,13 +137,19 @@ $('escreve').onsubmit = e => { e.preventDefault(); const t = $('texto').value.tr
 $('propria').onsubmit = e => e.preventDefault();
 addEventListener('pagehide', () => { if (ch?.id) { const c = ch; pede('fechar', { ...c.corpo(), passou: !!c.passou, motivo: c.passou }).catch(() => {}); } });
 
-/* ---- onda: a voz do agente a amarelo, a do cliente a verde ---- */
+/* ---- onda: a voz do agente a azul claro, a do cliente a índigo ---- */
 const tela = $('onda').getContext('2d'), nivel = a => { if (!a) return 0; const b = new Uint8Array(a.fftSize); a.getByteTimeDomainData(b); let m = 0; for (const v of b) m = Math.max(m, Math.abs(v - 128)); return m / 128; };
 const barras = Array(16).fill(0);
 (function desenha() {
   const s = nivel(ch?.saida), n = Math.max(s, nivel(ch?.entrada)); barras.push(n); barras.shift();
-  tela.clearRect(0, 0, 184, 72); tela.fillStyle = s > 0.02 ? '#e59500' : '#1c7a5c';
+  tela.clearRect(0, 0, 184, 72); tela.fillStyle = s > 0.02 ? '#0099ff' : '#1f12bb';
   barras.forEach((v, i) => { const h = 5 + Math.min(1, v * 1.6) * 62; tela.beginPath(); tela.roundRect ? tela.roundRect(i * 11.5, 36 - h / 2, 6, h, 3) : tela.rect(i * 11.5, 36 - h / 2, 6, h); tela.fill(); });
   setTimeout(() => requestAnimationFrame(desenha), ch ? 45 : 250);
 })();
 escolhe(setor);
+/* endereço próprio de uma empresa cliente: ./?e=<id> */
+const cliente = new URLSearchParams(location.search).get('e');
+if (cliente) pede('empresaPublica', { id: cliente }).then(e => {
+  const s = ['empresa', e.nome, e.nome, 'Pergunte o que um cliente perguntaria.', e.oque, cliente], b = el('button', e.nome); b.type = 'button'; b.dataset.s = 'empresa'; b.onclick = () => escolhe(s);
+  if (!ch) { $('setores').prepend(b); escolhe(s); }
+}).catch(e => erro(e.message));

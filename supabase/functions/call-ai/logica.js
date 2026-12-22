@@ -1,5 +1,6 @@
 /* Regras das chamadas online. `sql` é o cliente postgres.js. */
 import Motor from './motor.js';
+import { criaEmpresas } from './empresas.js';
 import { criaVoz } from './voz.js';
 
 export class Erro extends Error { constructor(estado, texto) { super(texto); this.estado = estado; } }
@@ -94,6 +95,7 @@ export function cria(sql, chave, utilizador = async () => null) {
 
   const acoes = {
     ...criaVoz(sql, chave, { Erro, UUID, agora, origemDe }),
+    ...criaEmpresas(sql, autoriza, { Erro, UUID }),
     dados: () => vista(Motor.seed(agora())),
     iniciar,
     dizer: ({ id, texto }) => {
@@ -105,10 +107,10 @@ export function cria(sql, chave, utilizador = async () => null) {
     desligar: ({ id }) => turno(id, () => ({})),
     equipaLista: async ({ sessao }) => {
       await autoriza(sessao);
-      return await sql`select id, inicio, tel, setor, empresa, dados, resumo, linhas, (fim is null and ultima > now() - interval '2 minutes') as aberta,
+      return await sql`select id, inicio, tel, setor, empresa, empresa_id, dados, resumo, linhas, (fim is null and ultima > now() - interval '2 minutes') as aberta,
         round(extract(epoch from coalesce(fim, ultima) - inicio))::int as duracao,
         (select coalesce(json_agg(json_build_object('tipo', r.tipo, 'numero', r.numero, 'dados', r.dados) order by r.id), '[]') from call_ai.registos r where r.chamada = c.id) as registos
-        from call_ai.chamadas c order by inicio desc limit 100`;
+        from call_ai.chamadas c order by inicio desc limit 400`;
     },
     equipaApaga: async ({ sessao, id }) => {
       await autoriza(sessao);
