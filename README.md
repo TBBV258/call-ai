@@ -29,3 +29,9 @@ A versão simples, por guião e sem IA, está em `simples.html`, `logica.js` e `
 A função instalada importa `index.ts` deste repositório num commit fixo. Depois de enviar alterações, instala-se de novo com o commit novo.
 
 Testes da versão simples: `API=<endereço> SESSAO=<token> node --test testes/api.test.js`
+
+## Linha do WhatsApp (teste)
+`site/whatsapp.html` atende chamadas do WhatsApp no navegador. A função `call-ai-whatsapp` recebe os avisos da Meta e envia as respostas; o som vai diretamente do telemóvel para o navegador e daí para o Gemini.
+- Segredos da função: `WHATSAPP_TOKEN` e `WHATSAPP_APP_SECRET`. O resto configura-se na própria página, com uma conta da área da equipa.
+- A página tem de ficar aberta para atender. Serve para testar, não para uma linha permanente.
+- Teste: `BD=postgres://... node --test testes/whatsapp.test.js`, com uma base de dados vazia.
