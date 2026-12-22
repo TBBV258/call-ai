@@ -1,7 +1,7 @@
 // Chamadas simuladas: faz de Twilio e imita o Gemini. BD=postgres://... (vazia) node --test testes/telefone.test.js
 const { test, before, after } = require('node:test'), assert = require('node:assert'), http = require('http'), fs = require('fs'), path = require('path'), { createHash } = require('crypto');
 const raiz = path.join(__dirname, '..'), K = 'chave-de-teste-1234567890', B = 'https://x.test/f';
-let sql, trata, ia, guiao = [], pedidos = [], fundo = [];
+let rapido, fundo2 = [], sql, trata, ia, guiao = [], pedidos = [], fundo = [];
 const texto = t => ({ parts: [{ text: t }] }), chama = (name, args) => ({ parts: [{ functionCall: { name, args } }] });
 const liga = async (q, form = {}) => { const r = await trata(new Request(`${B}?${q}`, { method: 'POST', body: new URLSearchParams(form) })); return { s: r.status, x: await r.text() }; };
 const segue = (r, fala) => liga(r.x.match(/(?:action="|<Redirect[^>]*>)[^"?<]*\?([^"<]*)/)[1].replaceAll('&amp;', '&'), fala ? { SpeechResult: fala } : {});
@@ -15,7 +15,8 @@ before(async () => {
   ia = http.createServer((q, s) => { let b = ''; q.on('data', x => b += x); q.on('end', () => { const g = guiao.shift() ?? { erro: 503 }; pedidos.push(JSON.parse(b)); setTimeout(() => { s.statusCode = g.erro ?? 200; s.end(JSON.stringify({ candidates: [{ content: { role: 'model', ...g } }] })); }, g.espera ?? 0); }); });
   await new Promise(r => ia.listen(0, r));
   const { cria } = await import(path.join(raiz, 'supabase/functions/call-ai-telefone/telefone.js'));
-  trata = cria(sql, 'x', { base: B, depois: p => fundo.push(p), api: `http://localhost:${ia.address().port}`, prazo: 1500 });
+  trata = cria(sql, 'x', { base: B, depois: p => fundo.push(p), api: `http://localhost:${ia.address().port}`, prazo: 1500, abandono: 60000 });
+  rapido = cria(sql, 'x', { base: B, depois: p => fundo2.push(p), api: `http://localhost:${ia.address().port}`, prazo: 1500, abandono: 400 });
   // o resumo final usa o endereço verdadeiro da Google: aqui falha logo e sai o resumo sem IA
   const f = globalThis.fetch; globalThis.fetch = (u, o) => String(u).includes('googleapis') ? Promise.reject(new Error('sem rede')) : f(u, o);
 });
@@ -28,7 +29,7 @@ test('pedido completo: pergunta, regista, despede-se e fecha', async () => {
   assert.ok(!JSON.stringify(pedidos.at(-1)).includes('captar')); assert.ok(!JSON.stringify(pedidos.at(-1)).includes('NON_BLOCKING'));
   guiao = [chama('registar', { tipo: 'pedido', resumo: '2 botijas de gás', nome: 'Ana' })]; const antes = r; r = await segue(r, 'Malhangalene, Ana'); assert.match(r.x, /registado, com o número \d(, \d)+/);
   const de_novo = await segue(antes, 'Malhangalene, Ana'); assert.strictEqual(de_novo.x, r.x); assert.strictEqual((await sql`select count(*)::int n from call_ai.registos`)[0].n, 1);
-  guiao = [chama('terminar_chamada', {})]; r = await segue(r, 'é tudo'); assert.match(r.x, /<Hangup\/>/); await Promise.all(fundo);
+  guiao = [chama('terminar_chamada', {})]; r = await segue(r, 'é tudo'); assert.match(r.x, /<Hangup\/>/); await new Promise(r => setTimeout(r, 300));
   const c = await ultima(); assert.ok(c.fim); assert.strictEqual(c.tel, '+258840000000'); assert.strictEqual(c.resumo.resultado, 'Pedido registado'); assert.strictEqual(c.linhas.length, 7);
 });
 test('data do ano errado volta ao modelo com a data de hoje', async () => {
@@ -52,5 +53,12 @@ test('a chamada pode chegar já com a primeira fala', async () => {
 });
 test('silêncio e limite de passos', async () => {
   let r = await abre(); r = await segue(r); r = await segue(r); assert.match(r.x, /<Gather/); r = await segue(r); assert.match(r.x, /<Hangup/);
-  r = await abre(); let n = 1; while (/<Gather/.test(r.x)) { guiao = [texto('Sim.')]; r = await segue(r, 'sim'); n++; } assert.ok(n <= 10, 'passos ' + n); assert.match(r.x, /limite/); await Promise.all(fundo);
+  r = await abre(); let n = 1; while (/<Gather/.test(r.x)) { guiao = [texto('Sim.')]; r = await segue(r, 'sim'); n++; } assert.ok(n <= 10, 'passos ' + n); assert.match(r.x, /limite/); await new Promise(r => setTimeout(r, 300));
+});
+test('cliente desliga a meio: fecha com resumo, sem contar a espera, e só depois de a conversa parar', async () => {
+  const guarda = trata; trata = rapido;
+  let r = await abre(); guiao = [texto('Para quantas pessoas?')]; await new Promise(z => setTimeout(z, 250)); r = await segue(r, 'quero uma mesa');
+  await new Promise(z => setTimeout(z, 250)); assert.strictEqual((await ultima()).fim, null);
+  await Promise.all(fundo2); const c = await ultima(); assert.strictEqual(c.resumo.resultado, 'Informação dada'); assert.ok(c.resumo.texto); assert.ok(c.fim - c.inicio < 400, 'duração ' + (c.fim - c.inicio));
+  assert.match((await segue(r, 'quatro')).x, /já terminou.*<Hangup/); trata = guarda;
 });

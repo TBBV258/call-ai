@@ -28,10 +28,22 @@ const diz = t => `<Say voice="${VOZ}" language="pt-PT">${xml(t)}</Say>`;
 const doc = x => `<?xml version="1.0" encoding="UTF-8"?><Response>${x}</Response>`;
 
 /* `base` é o endereço público desta função; `depois` corre trabalho sem atrasar a resposta */
-export function cria(sql, chave, { base, depois, api = 'https://generativelanguage.googleapis.com/v1beta', prazo = PRAZO }) {
+export function cria(sql, chave, { base, depois, api = 'https://generativelanguage.googleapis.com/v1beta', prazo = PRAZO, abandono = 75000 }) {
   const voz = criaVoz(sql, chave, { Erro, UUID, agora, origemDe: async () => 'telefone' });
   const pergunta = (k, id, n, texto) => doc(`<Gather input="speech" language="pt-PT" speechModel="experimental_conversations" speechTimeout="1" timeout="6" actionOnEmptyResult="true" method="POST" hints="${xml(PISTAS)}" action="${xml(`${base}?k=${k}&id=${id}&n=${n}`)}">${diz(texto)}</Gather>`);
   const adeus = t => doc(diz(t) + '<Hangup/>');
+
+  /* a Twilio não avisa quando o cliente desliga a meio: se a conversa não avançar, fecha-se aqui, com resumo.
+     A duração conta só até à última fala, para não gastar minutos da empresa. */
+  async function fechaParada(id, passo) {
+    const [l] = await sql`select linhas, ultima from call_ai.chamadas where id = ${id} and turnos = ${passo} and fim is null`;
+    if (!l) return;
+    await voz.fechar({ id, linhas: l.linhas, dados: [] });
+    await sql`update call_ai.chamadas set fim = ${l.ultima}, ultima = ${l.ultima} where id = ${id}`;
+  }
+  const vigia = (id, passo) => depois(new Promise(r => setTimeout(r, abandono)).then(() => fechaParada(id, passo)).catch(x => console.error('parada', x.message)));
+  /* rede de segurança, se o servidor tiver parado antes de fechar alguma */
+  const limpaParadas = async () => { for (const l of await sql`select id, turnos from call_ai.chamadas where origem = 'telefone' and fim is null and ultima < now() - make_interval(secs => ${abandono / 1000 + 30}) and inicio > now() - interval '14 minutes'`) await fechaParada(l.id, l.turnos); };
 
   async function modelo(m, corpo, ms) {
     const r = await fetch(`${api}/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(ms) });
@@ -60,6 +72,7 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
     const estado = { historia: [{ role: 'user', parts: [{ text: '[A chamada começou.]' }] }, { role: 'model', parts: [{ text: ola }] }], vazios: 0, passo: 0 };
     const linhas = [{ quem: 'Agente', texto: ola, t: 0 }];
     const [c] = await sql`insert into call_ai.chamadas (origem, setor, empresa, empresa_id, tel, estado, linhas) values ('telefone', ${setor}, ${s.nome}, ${empresa?.id ?? null}, ${tel}, ${sql.json(estado)}, ${sql.json(linhas)}) returning id`;
+    vigia(c.id, 0); depois(limpaParadas().catch(x => console.error('paradas', x.message)));
     // com a saudação já dita por um TwiML colado na Twilio, a chamada chega aqui com a primeira fala do cliente
     return ouvido ? turno(k, c.id, 1, ouvido, ate) : pergunta(k, c.id, 1, ola);
   }
@@ -70,6 +83,7 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
     if (!l) throw new Erro(404, 'Esta chamada não existe.');
     const e = l.estado, linhas = l.linhas, s = SETORES[l.setor], t = Math.round(l.seg * 10) / 10;
     if (n <= e.passo && e.resposta) return e.resposta; // a Twilio repetiu o pedido
+    if (l.fim) return adeus('Esta chamada já terminou. Pode ligar de novo. Obrigado.');
     let fala, fim = null, espera = false;
     const repete = !ouvido && e.pendente; if (repete) ouvido = e.pendente;
     e.pendente = null;
@@ -118,6 +132,7 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
     e.passo = n; e.resposta = fim ? adeus(fala) : espera ? doc(diz(fala) + `<Redirect method="POST">${xml(`${base}?k=${k}&id=${id}&n=${n + 1}`)}</Redirect>`) : pergunta(k, id, n + 1, fala);
     await sql`update call_ai.chamadas set estado = ${sql.json(e)}, linhas = ${sql.json(linhas)}, turnos = ${n}, ultima = now() where id = ${id}`;
     if (fim) depois(voz.fechar({ id, linhas, dados: [], ...fim }).catch(x => console.error('fechar', x.message)));
+    else vigia(id, n);
     return e.resposta;
   }
 
