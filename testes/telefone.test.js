@@ -42,6 +42,10 @@ test('IA parada: ganha tempo, volta a tentar e só depois pede para repetir', as
   guiao = []; r = await segue(r, 'quero'); r = await segue(r); assert.match(r.x, /Pode repetir/);
   guiao = [texto('Olá!')]; r = await segue(r, 'olá'); assert.match(r.x, /Olá!/); const h = pedidos.at(-1).contents; h.forEach((x, i) => i && assert.notStrictEqual(x.role, h[i - 1].role));
 });
+test('a chamada pode chegar já com a primeira fala', async () => {
+  guiao = [texto('Para quantas pessoas?')]; const r = await liga(`k=${K}`, { SpeechResult: 'quero uma mesa', From: '+258840000000' }); assert.match(r.x, /quantas pessoas.*<\/Gather>/); assert.match(r.x, /n=2/);
+  assert.deepStrictEqual((await ultima()).linhas.map(l => l.quem), ['Agente', 'Cliente', 'Agente']);
+});
 test('silêncio e limite de passos', async () => {
   let r = await abre(); r = await segue(r); r = await segue(r); assert.match(r.x, /<Gather/); r = await segue(r); assert.match(r.x, /<Hangup/);
   r = await abre(); let n = 1; while (/<Gather/.test(r.x)) { guiao = [texto('Sim.')]; r = await segue(r, 'sim'); n++; } assert.ok(n <= 10, 'passos ' + n); assert.match(r.x, /limite/); await Promise.all(fundo);

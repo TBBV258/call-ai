@@ -48,7 +48,7 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
     return await Promise.any([um, dois]);
   }
 
-  async function comeca(k, setor, tel) {
+  async function comeca(k, setor, tel, ouvido) {
     const s = Object.hasOwn(SETORES, setor) ? SETORES[setor] : null;
     if (!s) throw new Erro(400, 'Setor inválido.');
     const empresa = await paraChamada(sql, Erro, UUID, { setor });
@@ -58,7 +58,8 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
     const estado = { historia: [{ role: 'user', parts: [{ text: '[A chamada começou.]' }] }, { role: 'model', parts: [{ text: ola }] }], vazios: 0, passo: 0 };
     const linhas = [{ quem: 'Agente', texto: ola, t: 0 }];
     const [c] = await sql`insert into call_ai.chamadas (origem, setor, empresa, empresa_id, tel, estado, linhas) values ('telefone', ${setor}, ${s.nome}, ${empresa?.id ?? null}, ${tel}, ${sql.json(estado)}, ${sql.json(linhas)}) returning id`;
-    return pergunta(k, c.id, 1, ola);
+    // com a saudação já dita por um TwiML colado na Twilio, a chamada chega aqui com a primeira fala do cliente
+    return ouvido ? turno(k, c.id, 1, ouvido) : pergunta(k, c.id, 1, ola);
   }
 
   async function turno(k, id, n, ouvido) {
@@ -125,7 +126,7 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
       const corpo = q.method === 'POST' ? await q.text() : '';
       if (corpo.length > 50000) throw new Erro(413, 'Pedido demasiado grande.');
       const f = new URLSearchParams(corpo || u.search), n = Number(p('n'));
-      if (!p('id')) return sai(await comeca(k, p('s') || 'restaurante', limpa(/^outbound/.test(f.get('Direction') ?? '') ? f.get('To') : f.get('From'), 30)));
+      if (!p('id')) return sai(await comeca(k, p('s') || 'restaurante', limpa(/^outbound/.test(f.get('Direction') ?? '') ? f.get('To') : f.get('From'), 30), limpa(f.get('SpeechResult'), 500)));
       if (!Number.isInteger(n) || n < 1 || n > 20) throw new Erro(400, 'Pedido inválido.');
       return sai(await turno(k, p('id'), n, limpa(f.get('SpeechResult'), 500)));
     } catch (e) {
