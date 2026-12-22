@@ -30,8 +30,8 @@ async function documentos(e, caixa, ligar) {
   const r = await tenta(() => equipa('empresaDocumentos', { id: e.id, ligar })); if (!r) return;
   const b = (t, v) => { const x = el('button', t, 'bt nu'); x.onclick = () => documentos(e, caixa, v); return x; }, p = el('div', null, 'par');
   if (!r.documentos) return caixa.replaceChildren(el('p', 'O agente ainda não consulta documentos desta empresa.', 'nada'), b('Criar documentos fictícios e ligar', true));
-  p.append(b('Criar de novo', true), b('Desligar', false)); const t = el('dl');
-  for (const d of r.lista) { const a = el('dt'), v = el('dd'); a.append(el('span', d.numero, 'mono'), el('br'), el('small', `${d.nome}, NUIT ${d.nuit}${d.telefone ? '' : ', sem telemóvel'}`)); v.append(mt(d.total), el('br'), el('small', d.estado === 'cancelled' ? 'cancelado' : d.pago >= d.total ? 'pago' : 'faltam ' + mt(d.total - d.pago))); t.append(a, v); }
+  p.append(b('Criar de novo', true), b('Desligar', false)); const t = el('dl'); t.style.gridTemplateColumns = 'minmax(0,1fr) auto'; p.style.marginTop = '14px';
+  for (const d of r.lista) { const a = el('dt'), v = el('dd'); v.style.whiteSpace = 'nowrap'; a.append(el('span', d.numero, 'mono'), el('br'), el('small', `${d.nome}, NUIT ${d.nuit}${d.telefone ? '' : ', sem telemóvel'}`)); v.append(mt(d.total), el('br'), el('small', d.estado === 'cancelled' ? 'cancelado' : d.pago >= d.total ? 'pago' : 'faltam ' + mt(d.total - d.pago))); t.append(a, v); }
   caixa.replaceChildren(el('p', 'O agente consulta estes documentos fictícios. O código por SMS é simulado: aparece na página de chamada e na área da equipa.', 'nada'), t, p);
 }
 function abre(e) {
