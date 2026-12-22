@@ -126,7 +126,7 @@ class Chamada {
     catch { sem.textContent = 'Não consegui guardar o resumo desta chamada.'; }
   }
 }
-function botoes(v) { if (v) document.querySelector('.fone').classList.remove('parado'); $('ligar-bt').lastElementChild.textContent = v ? 'Desligar' : 'Ligar agora'; $('ligar-bt').firstElementChild.textContent = v ? 'call_end' : 'call'; $('ligar-bt').className = v ? 'bt cai' : 'bt'; $('dica').textContent = v ? 'Fale normalmente. Pode interromper o agente.' : 'Chamada terminada. Prima "Ligar agora" para outra.'; $('escreve').hidden = !v; for (const b of $('setores').children) b.disabled = v; for (const i of $('propria').elements) i.disabled = v; }
+function botoes(v) { if (v) document.querySelector('.fone').classList.remove('parado'); $('ligar-bt').lastElementChild.textContent = v ? 'Desligar' : 'Ligar agora'; $('ligar-bt').firstElementChild.textContent = v ? 'call_end' : 'call'; $('ligar-bt').className = v ? 'bt cai' : 'bt'; $('dica').textContent = v ? 'Fale normalmente. Pode interromper o agente.' : 'Chamada terminada. Prima "Ligar agora" para outra.'; $('escreve').hidden = !v; $('lema').hidden = v; for (const b of $('setores').children) b.disabled = v; for (const i of $('propria').elements) i.disabled = v; }
 $('ligar-bt').onclick = async () => {
   if (ch) return ch.desliga();
   if (setor[0] === 'propria' && ($('p-nome').value.trim().length < 2 || $('p-factos').value.trim().length < 10)) return erro('Escreva o nome da empresa e o que o agente deve saber sobre ela.');

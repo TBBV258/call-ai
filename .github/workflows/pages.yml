@@ -12,6 +12,8 @@ jobs:
     environment: { name: github-pages, url: '${{ steps.p.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v4
+      # versão nova nos endereços, para o navegador nunca misturar a página nova com o estilo antigo
+      - run: sed -i "s/?v=0\"/?v=${GITHUB_SHA::8}\"/g" site/*.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }

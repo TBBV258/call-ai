@@ -6,14 +6,14 @@
 <meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="icone.png">
+<link rel="icon" href="icone.png?v=0">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;600;700&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@600;700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=add_business,call,call_end,check,dashboard,download,edit,event_available,expand_more,fact_check,groups,link,logout,monitoring,phone_in_talk,receipt_long,refresh,search,storefront,summarize,timer&display=block">
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="estilo.css?v=0">
 </head>
 <body>
-<header class="topo"><div class="lim"><a class="marca" href="./" aria-label="Walaka Voice AI, página inicial"><img src="marca.png" width="320" height="185" alt=""><span><b>WALAKA</b><small>VOICE AI</small></span></a>
+<header class="topo"><div class="lim"><a class="marca" href="./" aria-label="Walaka Voice AI, página inicial"><img src="marca.png?v=0" width="320" height="185" alt=""><span><b>WALAKA</b><small>VOICE AI</small></span></a>
 <nav aria-label="Principal"><a href="#como">Como funciona</a><a href="#perguntas">Perguntas</a><a href="admin.html">SuperAdmin</a></nav>
 <a class="bt nu" href="equipa.html"><span class="ic" aria-hidden="true">dashboard</span>Área da equipa</a></div></header>
 <main>
@@ -29,13 +29,13 @@
 <p id="erro" role="alert" hidden></p>
 <div class="palco">
 <article class="cx fone">
-<header><div><div class="tit"><h2 id="empresa"></h2><span class="et boa" id="estado" role="status">Pronto para atender</span></div><p id="descricao"></p></div><span class="mono relogio" id="relogio">0:00</span></header>
+<header><div><div class="tit"><h2 id="empresa"></h2><span class="et boa vivo" id="estado" role="status">Pronto para atender</span></div><p id="descricao"></p></div><span class="mono relogio" id="relogio">0:00</span></header>
 <div class="conversa" id="conversa" aria-live="polite"></div>
 <div class="faixa"><canvas id="onda" width="184" height="72" aria-hidden="true"></canvas><p id="dica">Microfone em espera. Prima "Ligar agora" para iniciar.</p></div>
-<footer><button class="bt" id="ligar-bt"><span class="ic" aria-hidden="true">call</span><span>Ligar agora</span></button><form id="escreve" hidden><input id="texto" maxlength="400" autocomplete="off" aria-label="Escrever em vez de falar" placeholder="Ou escreva aqui"></form></footer>
+<footer><button class="bt" id="ligar-bt"><span class="ic" aria-hidden="true">call</span><span>Ligar agora</span></button><form id="escreve" hidden><input id="texto" maxlength="400" autocomplete="off" aria-label="Escrever em vez de falar" placeholder="Ou escreva aqui"></form><small id="lema">Português natural · Resposta em tempo real</small></footer>
 </article>
 <div class="lado">
-<article class="cx"><header><h3>Dados captados</h3><span class="ic" aria-hidden="true">fact_check</span></header><p class="nada" id="sem-dados">Aparecem aqui à medida que fala com o agente.</p><ul id="dados"></ul></article>
+<article class="cx"><header><h3>Dados captados</h3><span class="ic" aria-hidden="true">fact_check</span></header><div class="nada" id="sem-dados"><p>Aparecem aqui à medida que fala com o agente.</p><div class="por" aria-hidden="true"><span>Nome<i>Por captar</i></span><span>Motivo<i>Por captar</i></span><span>Dia<i>Por captar</i></span><span>Hora<i>Por captar</i></span></div></div><ul id="dados"></ul></article>
 <article class="cx azul"><header><h3>O que a equipa recebe</h3><a href="equipa.html">Abrir painel</a></header><p class="nada" id="sem-registo">O pedido registado e o resumo da chamada.</p><ul id="registo"></ul></article>
 </div></div>
 <p class="aviso">As empresas de demonstração são fictícias. A voz é tratada pela Google, que no plano grátis pode usar as conversas para melhorar os seus produtos. A transcrição fica guardada até 30 dias. Não diga dados pessoais verdadeiros durante o teste.</p>
@@ -55,7 +55,7 @@
 </section>
 </main>
 <footer class="rodape"><div class="lim"><span>Walaka Voice AI, atendimento telefónico inteligente para empresas em Moçambique</span><span><a href="equipa.html">Área da equipa</a><a href="admin.html">SuperAdmin</a></span></div></footer>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=0"></script>
+<script src="app.js?v=0"></script>
 </body>
 </html>
