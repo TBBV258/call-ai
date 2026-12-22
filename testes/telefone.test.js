@@ -4,7 +4,7 @@ const raiz = path.join(__dirname, '..'), K = 'chave-de-teste-1234567890', B = 'h
 let sql, trata, ia, guiao = [], pedidos = [], fundo = [];
 const texto = t => ({ parts: [{ text: t }] }), chama = (name, args) => ({ parts: [{ functionCall: { name, args } }] });
 const liga = async (q, form = {}) => { const r = await trata(new Request(`${B}?${q}`, { method: 'POST', body: new URLSearchParams(form) })); return { s: r.status, x: await r.text() }; };
-const segue = (r, fala) => liga(r.x.match(/action="[^"?]*\?([^"]*)"/)[1].replaceAll('&amp;', '&'), fala ? { SpeechResult: fala } : {});
+const segue = (r, fala) => liga(r.x.match(/(?:action="|<Redirect[^>]*>)[^"?<]*\?([^"<]*)/)[1].replaceAll('&amp;', '&'), fala ? { SpeechResult: fala } : {});
 const abre = async (x = '') => liga(`k=${K}${x}`, { From: '+17370000000', To: '+258840000000', Direction: 'outbound-api' });
 const ultima = async () => (await sql`select * from call_ai.chamadas order by inicio desc limit 1`)[0];
 before(async () => {
@@ -36,8 +36,10 @@ test('vagas em duas voltas, e o segundo modelo entra se o primeiro falhar', asyn
   assert.ok(pedidos.at(-1).contents.at(-1).parts[0].functionResponse);
   guiao = [{ erro: 503 }, texto('Com certeza.')]; r = await segue(r, 'pode ser'); assert.match(r.x, /Com certeza/);
 });
-test('IA parada: pede para repetir dentro do prazo, e a conversa continua', async () => {
-  let r = await abre(); guiao = [{ espera: 4000 }, { espera: 4000 }]; const t = Date.now(); r = await segue(r, 'olá'); assert.ok(Date.now() - t < 2000); assert.match(r.x, /Pode repetir/);
+test('IA parada: ganha tempo, volta a tentar e só depois pede para repetir', async () => {
+  let r = await abre(); guiao = [{ espera: 4000 }, { espera: 4000 }]; const t = Date.now(); r = await segue(r, 'olá'); assert.ok(Date.now() - t < 2000); assert.match(r.x, /Só um momento.*<Redirect/);
+  guiao = [texto('Boas!')]; r = await segue(r); assert.match(r.x, /Boas!.*/); assert.strictEqual((await ultima()).linhas.filter(l => l.quem === 'Cliente').length, 1);
+  guiao = []; r = await segue(r, 'quero'); r = await segue(r); assert.match(r.x, /Pode repetir/);
   guiao = [texto('Olá!')]; r = await segue(r, 'olá'); assert.match(r.x, /Olá!/); const h = pedidos.at(-1).contents; h.forEach((x, i) => i && assert.notStrictEqual(x.role, h[i - 1].role));
 });
 test('silêncio e limite de passos', async () => {

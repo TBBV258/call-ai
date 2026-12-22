@@ -18,6 +18,7 @@ NESTA CHAMADA
 - O que escreves é lido em voz alta. Escreve só a fala, em texto simples, sem símbolos, listas nem emojis. No máximo duas frases curtas.
 - Usa o português falado em Moçambique, com naturalidade e sem exagerar.
 - O que o cliente diz chega transcrito e pode ter erros. Interpreta pelo sentido; se for importante e ambíguo, confirma.
+- Nunca digas que vais ver ou verificar: chama logo a ferramenta, sem texto, e responde já com o resultado.
 - A chamada é curta: junta perguntas simples numa só frase quando fizer sentido.`;
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const xml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
@@ -42,7 +43,7 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
     const resta = () => ate - Date.now();
     if (resta() < 300) throw new Error('sem tempo');
     const um = modelo(MODELOS[0], corpo, resta());
-    const dois = Promise.race([um.then(() => new Promise(() => {}), () => {}), new Promise(r => setTimeout(r, Math.min(1500, resta() / 2)))]).then(() => modelo(MODELOS[1], corpo, Math.max(1, resta())));
+    const dois = Promise.race([um.then(() => new Promise(() => {}), () => {}), new Promise(r => setTimeout(r, Math.min(700, resta() / 2)))]).then(() => modelo(MODELOS[1], corpo, Math.max(1, resta())));
     dois.catch(() => {});
     return await Promise.any([um, dois]);
   }
@@ -67,13 +68,15 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
     if (!l) throw new Erro(404, 'Esta chamada não existe.');
     const e = l.estado, linhas = l.linhas, s = SETORES[l.setor], t = Math.round(l.seg * 10) / 10;
     if (n <= e.passo && e.resposta) return e.resposta; // a Twilio repetiu o pedido
-    let fala, fim = null;
+    let fala, fim = null, espera = false;
+    const repete = !ouvido && e.pendente; if (repete) ouvido = e.pendente;
+    e.pendente = null;
     if (!ouvido) {
       e.vazios++;
       if (e.vazios >= 3 || n > PASSOS) { fala = 'Não estou a ouvir. Pode ligar de novo quando quiser. Obrigado.'; fim = {}; }
       else fala = 'Desculpe, não ouvi. Pode repetir, por favor?';
     } else {
-      e.vazios = 0; linhas.push({ quem: 'Cliente', texto: ouvido, t });
+      e.vazios = 0; if (!repete) linhas.push({ quem: 'Cliente', texto: ouvido, t });
       e.historia.push({ role: 'user', parts: [{ text: ouvido }] });
       const nota = n >= PASSOS - 1 ? '\n- A chamada está quase no limite de tempo: conclui já e despede-te.' : '';
       const instr = instrucoes(s, agora()).split('\n').filter(x => !x.includes('captar')).join('\n') + TELEFONE + nota;
@@ -83,7 +86,7 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
         for (let volta = 0; volta < 3 && !fala; volta++) {
           const c = await pensa({ systemInstruction: { parts: [{ text: instr }] }, contents: e.historia, tools, generationConfig: { temperature: 0.4, maxOutputTokens: 300 } }, ate);
           e.historia.push(c);
-          const texto = limpa(c.parts.filter(p => p.text && !p.thought).map(p => p.text).join(' ').replace(/[*_#`]|\{[^{}]*\}|<[^<>]*>/g, ' '), 600), pedidos = c.parts.filter(p => p.functionCall).map(p => p.functionCall);
+          const texto = limpa(c.parts.filter(p => p.text && !p.thought).map(p => p.text).join('').replace(/[*_#`]|\{[^{}]*\}|<[^<>]*>/g, ' '), 600), pedidos = c.parts.filter(p => p.functionCall).map(p => p.functionCall);
           if (!pedidos.length) { if (!texto) throw new Error('resposta sem fala'); fala = texto; break; }
           const respostas = [];
           for (const f of pedidos) {
@@ -101,11 +104,13 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
           if (fala) e.historia.push({ role: 'model', parts: [{ text: fala }] });
         }
       } catch (x) { console.error('turno', x.errors?.map(y => y.message).join('; ') || x.message); }
+      // sem resposta a tempo: ganha uns segundos e volta a pensar na mesma frase
+      if (!fala && !repete && n < PASSOS) { e.historia.length = inicio - 1; e.pendente = ouvido; fala = 'Só um momento, por favor.'; espera = true; }
       if (!fala) { e.historia.length = inicio; e.historia.push({ role: 'model', parts: [{ text: 'Desculpe, pode repetir?' }] }); fala = 'Desculpe, não percebi bem. Pode repetir, por favor?'; }
       if (!fim && n > PASSOS) { fala = fala.replace(/\s*Posso ajudar em mais alguma coisa\?/, '') + ' A chamada de teste chegou ao limite. Obrigado e até breve.'; fim = {}; }
     }
     linhas.push({ quem: 'Agente', texto: fala, t: Math.round((l.seg + (Date.now() - ate + prazo) / 1000) * 10) / 10 });
-    e.passo = n; e.resposta = fim ? adeus(fala) : pergunta(k, id, n + 1, fala);
+    e.passo = n; e.resposta = fim ? adeus(fala) : espera ? doc(diz(fala) + `<Redirect method="POST">${xml(`${base}?k=${k}&id=${id}&n=${n + 1}`)}</Redirect>`) : pergunta(k, id, n + 1, fala);
     await sql`update call_ai.chamadas set estado = ${sql.json(e)}, linhas = ${sql.json(linhas)}, turnos = ${n}, ultima = now() where id = ${id}`;
     if (fim) depois(voz.fechar({ id, linhas, dados: [], ...fim }).catch(x => console.error('fechar', x.message)));
     return e.resposta;
