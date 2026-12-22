@@ -13,10 +13,10 @@
 <body>
 <header class="lim topo"><a class="marca" href="./"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#0f3d34"/><path d="M7 12v4M11.7 8v12M16.300 10.500v7M21 12v4" stroke="#ffb224" stroke-width="2.600" stroke-linecap="round"/></svg>Call AI</a><nav aria-label="Principal"><a class="fica" href="./">Página de chamada</a></nav></header>
 <main class="lim painel">
-<form id="entrar" class="entrar"><h1 style="font-size:40px">Área da equipa</h1><label>Código da equipa<input id="cod" type="password" autocomplete="current-password" required></label><button class="bt">Entrar</button></form>
+<form id="entrar" class="entrar"><h1 style="font-size:40px">Área da equipa</h1><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Palavra-passe<input id="senha" type="password" autocomplete="current-password" required></label><button class="bt">Entrar</button><p class="nada">Use a conta que já tem no recolixo.</p></form>
 <p class="mau" id="msg" role="alert"></p>
 <div id="dentro" hidden style="display:grid;gap:26px">
-<div class="linha" style="justify-content:space-between;align-items:center"><h1 style="font-size:40px">Chamadas</h1><div class="linha"><button class="bt nu" id="atualiza">Atualizar</button><button class="bt nu" id="sair">Sair</button></div></div>
+<div class="linha" style="justify-content:space-between;align-items:center"><div><h1 style="font-size:40px">Chamadas</h1><p id="conta" class="nada"></p></div><div class="linha"><button class="bt nu" id="atualiza">Atualizar</button><button class="bt nu" id="sair">Sair</button></div></div>
 <div class="nums" id="nums"></div>
 <div class="mesa"><ul class="lista" id="calls"></ul><article class="ficha" id="ficha"></article></div>
 </div>

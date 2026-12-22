@@ -2,7 +2,15 @@ import postgres from 'postgres';
 import { cria, Erro } from './logica.js';
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 3, idle_timeout: 20 });
-const trata = cria(sql, Deno.env.get('GEMINI_API_KEY'));
+/* confirma a sessão no Supabase Auth */
+const utilizador = async (t: string) => {
+  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(t)) return null;
+  const r = await fetch(Deno.env.get('SUPABASE_URL') + '/auth/v1/user', { headers: { authorization: 'Bearer ' + t, apikey: Deno.env.get('SUPABASE_ANON_KEY')! }, signal: AbortSignal.timeout(6000) });
+  if (!r.ok) { await r.body?.cancel(); return null; }
+  const u = await r.json();
+  return u.id && u.email_confirmed_at ? { id: u.id } : null;
+};
+const trata = cria(sql, Deno.env.get('GEMINI_API_KEY'), utilizador);
 const ORIGENS = ['https://tbbv258.github.io', 'http://localhost:8091'];
 
 Deno.serve(async (q: Request) => {

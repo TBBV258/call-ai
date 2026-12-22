@@ -20,7 +20,7 @@ A versão simples, por guião e sem IA, está em `simples.html`, `logica.js` e `
 
 ## Segurança
 - Segredo no Supabase: `GEMINI_API_KEY`.
-- As chaves públicas do Supabase não leem o esquema `call_ai`. A área da equipa pede um código, guardado só em SHA-256.
+- As chaves públicas do Supabase não leem o esquema `call_ai`. Na área da equipa entra-se com uma conta do Supabase Auth do projeto recolixo, e só passam as contas listadas em `call_ai.admins`.
 - A transcrição é enviada pelo navegador de quem liga. Serve para demonstração, não como prova.
 - Limites: 20 chamadas de voz por hora por IP, 300 por dia, 8 minutos cada. Apagadas ao fim de 30 dias, quando entra uma chamada nova.
 - No plano grátis, a Google pode usar as conversas para melhorar os seus produtos. Para clientes reais, usar o plano pago.
@@ -28,4 +28,4 @@ A versão simples, por guião e sem IA, está em `simples.html`, `logica.js` e `
 ## Publicar alterações ao servidor
 A função instalada importa `index.ts` deste repositório num commit fixo. Depois de enviar alterações, instala-se de novo com o commit novo.
 
-Testes da versão simples: `API=<endereço> CODIGO=<código> node --test testes/api.test.js`
+Testes da versão simples: `API=<endereço> SESSAO=<token> node --test testes/api.test.js`

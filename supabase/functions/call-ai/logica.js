@@ -4,12 +4,12 @@ import { criaVoz } from './voz.js';
 
 export class Erro extends Error { constructor(estado, texto) { super(texto); this.estado = estado; } }
 const NOVO = '+258 86 555 0199';
-const LIMITE = { origemHora: 30, diaTotal: 500, turnos: 80, texto: 500, diasGuardados: 30, tentativas: 10, tentativasTotal: 200 };
+const LIMITE = { origemHora: 30, diaTotal: 500, turnos: 80, texto: 500, diasGuardados: 30 };
 /* O servidor corre em UTC; Moçambique é sempre UTC+2. */
 const agora = () => new Date(Date.now() + 2 * 36e5);
 const codigo = () => String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-export const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 function vista(db) {
   return {
@@ -31,7 +31,7 @@ const saida = (id, r, c, e) => ({
   sugestoes: r.end ? [] : c.sugestoes(), dados: vista(e.db), ...(r.end && { resumo: c.resumo() }),
 });
 
-export function cria(sql, chave) {
+export function cria(sql, chave, utilizador = async () => null) {
   let sal = null;
   const origemDe = async ip => { sal ??= (await sql`select sal from call_ai.acesso`)[0]?.sal ?? ''; return (await sha(sal + ip)).slice(0, 32); };
 
@@ -83,16 +83,13 @@ export function cria(sql, chave) {
     });
   };
 
-  async function autoriza(cod, ip) {
-    const origem = await origemDe(ip);
-    const [n] = await sql`select count(*) filter (where origem = ${origem})::int as eu, count(*)::int as todos from call_ai.tentativas where quando > now() - interval '1 hour'`;
-    if (n.eu >= LIMITE.tentativas || n.todos >= LIMITE.tentativasTotal) throw new Erro(429, 'Demasiadas tentativas. Espere uma hora.');
-    const [a] = await sql`select codigo_sha256 as h from call_ai.acesso`;
-    if (!a || await sha(String(cod ?? '').trim()) !== a.h) {
-      await sql`insert into call_ai.tentativas (origem) values (${origem})`;
-      await sql`delete from call_ai.tentativas where quando < now() - interval '1 day'`;
-      throw new Erro(401, 'Código errado.');
-    }
+  /* a conta é a do Supabase Auth; só entra quem está em call_ai.admins */
+  async function autoriza(sessao) {
+    const u = await utilizador(String(sessao ?? ''));
+    if (!u) throw new Erro(401, 'A sessão expirou. Entre de novo.');
+    const [a] = await sql`select papel from call_ai.admins where user_id = ${u.id}`;
+    if (!a) throw new Erro(403, 'Esta conta não tem acesso à área da equipa.');
+    return a;
   }
 
   const acoes = {
@@ -106,15 +103,15 @@ export function cria(sql, chave) {
     },
     silencio: ({ id }) => turno(id, c => ({ r: c.silencio() })),
     desligar: ({ id }) => turno(id, () => ({})),
-    equipaLista: async ({ codigo: k }, ip) => {
-      await autoriza(k, ip);
+    equipaLista: async ({ sessao }) => {
+      await autoriza(sessao);
       return await sql`select id, inicio, tel, setor, empresa, dados, resumo, linhas, (fim is null and ultima > now() - interval '2 minutes') as aberta,
         round(extract(epoch from coalesce(fim, ultima) - inicio))::int as duracao,
         (select coalesce(json_agg(json_build_object('tipo', r.tipo, 'numero', r.numero, 'dados', r.dados) order by r.id), '[]') from call_ai.registos r where r.chamada = c.id) as registos
         from call_ai.chamadas c order by inicio desc limit 100`;
     },
-    equipaApaga: async ({ codigo: k, id }, ip) => {
-      await autoriza(k, ip);
+    equipaApaga: async ({ sessao, id }) => {
+      await autoriza(sessao);
       if (!UUID.test(id ?? '')) throw new Erro(400, 'Chamada inválida.');
       return { ok: (await sql`delete from call_ai.chamadas where id = ${id}`).count === 1 };
     },
