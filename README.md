@@ -1,18 +1,31 @@
-# Agente de chamadas online
+# Call AI
 
-Página de chamada com voz no navegador, agente por guião e registo das chamadas. Empresa e dados fictícios.
+Protótipo de atendimento telefónico com IA. A pessoa liga pelo navegador, fala, e o agente responde por voz, marca, regista e passa a uma pessoa. As empresas da demonstração são fictícias.
 
 | Parte | Onde |
 | :-- | :-- |
-| Página (`site/`) | GitHub Pages, publicada pelo workflow a cada alteração em `main` |
-| Agente (`supabase/functions/call-ai`) | Função do Supabase |
+| Página de chamada e área da equipa (`site/`) | GitHub Pages, publicada a cada alteração em `main` |
+| Servidor (`supabase/functions/call-ai`) | Função do Supabase |
 | Dados (`supabase/migrations`) | Esquema `call_ai`, no projeto recolixo. Não usa outras tabelas |
+| Voz | Gemini Live, da Google |
 
-- As chaves públicas do Supabase não leem o esquema `call_ai`. Só a função lá chega.
-- A área da equipa (`equipa.html`) pede um código. Na base de dados fica só o SHA-256 dele, em `call_ai.acesso`.
-- As chamadas são apagadas ao fim de 30 dias, quando entra uma chamada nova.
-- Limites contra abusos: 30 chamadas por hora por IP, 500 por dia, 80 falas por chamada.
+## Como funciona uma chamada
+1. A página pede para abrir a chamada (`voz.js`). O servidor cria um passe de uso único da Google, já preso às instruções da empresa. A chave nunca chega ao navegador.
+2. O navegador fala diretamente com a Google em tempo real.
+3. Quando o agente precisa de ver horas livres ou de registar, a página pede ao servidor, que valida e guarda.
+4. No fim, o servidor guarda a transcrição e os dados captados, e escreve o resumo.
 
-Para remover tudo do Supabase: apagar a função `call-ai` e correr `drop schema call_ai cascade;`.
+Empresas, preços, horários e instruções do agente: `setores.js`.
+A versão simples, por guião e sem IA, está em `simples.html`, `logica.js` e `motor.js`.
 
-Testes: `API=<endereço da função> CODIGO=<código da equipa> node --test testes/api.test.js`
+## Segurança
+- Segredo no Supabase: `GEMINI_API_KEY`.
+- As chaves públicas do Supabase não leem o esquema `call_ai`. A área da equipa pede um código, guardado só em SHA-256.
+- A transcrição é enviada pelo navegador de quem liga. Serve para demonstração, não como prova.
+- Limites: 20 chamadas de voz por hora por IP, 300 por dia, 8 minutos cada. Apagadas ao fim de 30 dias, quando entra uma chamada nova.
+- No plano grátis, a Google pode usar as conversas para melhorar os seus produtos. Para clientes reais, usar o plano pago.
+
+## Publicar alterações ao servidor
+A função instalada importa `index.ts` deste repositório num commit fixo. Depois de enviar alterações, instala-se de novo com o commit novo.
+
+Testes da versão simples: `API=<endereço> CODIGO=<código> node --test testes/api.test.js`

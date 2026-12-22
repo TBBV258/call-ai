@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ligue para a Embondeiro</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="simples.css">
+</head>
+<body>
+<main>
+<section id="call" aria-label="Chamada">
+<svg id="cloth" aria-hidden="true"><defs><pattern id="p" width="120" height="120" patternUnits="userSpaceOnUse"><g fill="none" stroke="currentColor" stroke-width="9"><circle cx="60" cy="60" r="38"/><circle cx="60" cy="60" r="18"/><path d="M0 -22A22 22 0 0 1 22 0M98 0A22 22 0 0 1 120 -22M22 0A22 22 0 0 1 0 22M120 22A22 22 0 0 1 98 0M0 98A22 22 0 0 1 22 120M98 120A22 22 0 0 1 120 98"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#p)" opacity=".45"/></svg>
+<div><h1>Ligue para a Embondeiro</h1><p>Distribuidora fictícia de gás, água e mercearia em Maputo. Quem atende é a Nália, uma assistente virtual.</p></div>
+<div id="set">
+<label>Quem está a ligar<select id="who"></select></label>
+<label>Equipa humana<select id="team"><option value="1">Disponível</option><option value="0">Fora de horas</option></select></label>
+<label>Voz da Nália<select id="voice"><option value="">A procurar vozes…</option></select></label>
+</div>
+<div id="acts"><button id="go">Ligar</button><button id="cut" hidden>Interromper</button></div>
+<div id="phone"><div id="screen">
+<div id="top"><div id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div><b>Embondeiro</b><span id="state" role="status">Pronta para atender</span></div><span id="clock">0:00</span></div>
+<div id="log" aria-live="polite"><p id="idle">Carregue em Ligar e fale normalmente. Também pode escrever ou tocar numa sugestão.</p></div>
+<form id="type"><input id="text" autocomplete="off" aria-label="Escrever em vez de falar" placeholder="Ou escreva aqui" disabled><button id="send" disabled>Enviar</button></form>
+</div></div>
+<div id="chips"></div>
+<p id="msg" role="alert"></p>
+</section>
+<section id="office" aria-label="Sistema da empresa">
+<header><h2>O que fica no sistema da empresa</h2><a href="./">Versão com IA</a></header>
+<div id="sum" hidden></div>
+<div><h3>Pedidos</h3><ul id="orders"></ul></div>
+<div><h3>Agenda de visitas</h3><ul id="visits"></ul></div>
+<div id="cbs" hidden><h3>Ligar de volta</h3><ul id="backs"></ul></div>
+<div><h3>Clientes</h3><ul id="clients"></ul></div>
+<p class="note">Nomes, números, preços e saldos são inventados. A conversa fica transcrita e guardada até 30 dias, por isso não diga dados reais. O som não é guardado por nós, mas o navegador pode enviá-lo à Google ou à Microsoft para o transcrever.</p>
+<details><summary>Como funciona</summary><p>As respostas seguem um guião com regras, sem modelo de IA. O código por SMS e a passagem para uma pessoa são simulados.</p></details>
+</section>
+</main>
+<script src="config.js"></script>
+<script src="simples.js"></script>
+</body>
+</html>

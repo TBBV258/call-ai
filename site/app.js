@@ -1,90 +1,148 @@
-{
-const $=i=>document.getElementById(i),Rec=window.SpeechRecognition||window.webkitSpeechRecognition,syn=window.speechSynthesis;
-let c=null,fimR=null,t0=0,tick=0,rec=null,mic=!!Rec,modo='',log=[],turno=0,vozes=[],aLigar=false;
-const li=(r,novo)=>{const e=document.createElement('li');if(novo)e.className='new';r.forEach((x,i)=>{const n=document.createElement(i<2?'b':'span');n.textContent=x;e.append(n)});return e};
-const item=r=>li([r.a,r.b,r.c,r.d],r.novo);
-function desenha(d){
- $('orders').replaceChildren(...d.pedidos.map(item));$('visits').replaceChildren(...d.visitas.map(item));$('clients').replaceChildren(...d.clientes.map(item));
- $('cbs').hidden=!d.retornos.length;$('backs').replaceChildren(...d.retornos.map(item));
- if(!$('who').options.length)$('who').replaceChildren(...d.clientes.map(k=>new Option(k.a,k.tel)),new Option('Número novo, sem registo',d.novo))}
-function linha(cls,txt){const p=document.createElement('p');p.className=cls;p.textContent=txt;$('log').append(p);$('log').scrollTop=1e6;return p}
-const ESTADOS={speaking:'A Nália está a falar',listening:'A ouvir…',thinking:'A pensar…',waiting:'À espera da sua resposta','':'Pronta para atender'};
-function estado(m){modo=m;$('phone').className=m;$('state').textContent=ESTADOS[m];$('cut').hidden=m!=='speaking'}
-function sugere(l){$('chips').replaceChildren(...l.map(s=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>recebe(s);return b}))}
-/* voz */
-function carregaVozes(){
- if(!syn)return;
- vozes=syn.getVoices().filter(v=>/^pt/i.test(v.lang)).sort((a,b)=>/pt.PT/i.test(b.lang)-/pt.PT/i.test(a.lang));
- const o=vozes.map((v,i)=>new Option(`${v.name.replace(/Microsoft |Google /,'').split(' - ')[0]} (${/BR/i.test(v.lang)?'Brasil':'Portugal'})`,i));
- const era=$('voice').value;$('voice').replaceChildren(...o,new Option('Sem voz, só texto','x'));if([...$('voice').options].some(x=>x.value===era&&era))$('voice').value=era;
+const $ = i => document.getElementById(i), el = (t, txt, cls) => { const e = document.createElement(t); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
+const SETORES = [
+  ['restaurante', 'Restaurante', 'Restaurante Mafurra', 'Queria uma mesa para quatro, na sexta às oito da noite.'],
+  ['clinica', 'Clínica', 'Clínica Baobá', 'Quanto custa uma limpeza dentária? Tem vaga amanhã de manhã?'],
+  ['oficina', 'Oficina', 'Auto Zambeze', 'O meu carro não pega. Estou parado na Matola.'],
+  ['distribuidora', 'Gás e água', 'Embondeiro', 'Quero duas botijas de gás para a Malhangalene.'],
+  ['hotel', 'Hotel', 'Hotel Maré Alta', 'Do you have a double room for this weekend?'],
+  ['propria', 'A sua empresa', 'A sua empresa', 'Pergunte o que um cliente seu perguntaria.'],
+];
+let setor = SETORES[0], ch = null;
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+/* ---- ecrã ---- */
+function escolhe(s) {
+  setor = s; for (const b of $('setores').children) b.setAttribute('aria-pressed', b.dataset.s === s[0]);
+  $('propria').hidden = s[0] !== 'propria'; $('empresa').textContent = s[2]; $('estado').textContent = 'Pronto para atender'; $('relogio').textContent = '0:00';
+  const v = el('div', null, 'vazio'); v.append(el('b', 'Ligue e experimente dizer'), el('p', `"${s[3]}"`)); $('conversa').replaceChildren(v); document.querySelector('.fone').classList.add('parado');
+  $('dados').replaceChildren(); $('registo').replaceChildren(); $('sem-dados').hidden = $('sem-registo').hidden = false; erro();
 }
-carregaVozes();if(syn){syn.onvoiceschanged=carregaVozes}
-setTimeout(()=>{if(!vozes.length){carregaVozes();if(!vozes.length)$('msg').textContent='Este navegador não tem voz portuguesa. A Nália responde por texto. Experimente o Chrome ou o Edge.'}},2500);
-function fala(txt,id){return new Promise(ok=>{
- const v=vozes[$('voice').value];
- if(!syn||!v){setTimeout(ok,500);return}
- syn.cancel();
- const partes=txt.match(/[^.!?]+[.!?]*/g).map(s=>s.trim()).filter(Boolean);let i=0;
- const prox=()=>{if(id!==turno||i>=partes.length)return ok();
-  const s=partes[i++],u=new SpeechSynthesisUtterance(s);u.voice=v;u.lang=v.lang;let foi=false;
-  const seg=()=>{if(!foi){foi=true;clearTimeout(g);prox()}};
-  const g=setTimeout(()=>{syn.cancel();seg()},4000+s.length*130);
-  u.onend=u.onerror=seg;window._u=u;syn.speak(u)};
- prox()})}
-function paraMic(){const r=rec;rec=null;if(r){r.onresult=r.onend=r.onerror=null;try{r.abort()}catch{}}document.querySelector('#log .live')?.remove()}
-function escuta(id){
- if(!mic){estado('waiting');return}
- const r=rec=new Rec();r.lang='pt-PT';r.interimResults=true;r.continuous=false;let final='',viva=null,erro='';
- r.onresult=e=>{let t='';for(const x of e.results)t+=x[0].transcript;final=t;viva=viva||linha('c live','');viva.textContent=t;$('log').scrollTop=1e6};
- r.onerror=e=>{erro=e.error};
- r.onend=()=>{if(rec!==r||id!==turno)return;rec=null;viva?.remove();
-  if(final.trim())return recebe(final.trim());
-  if(erro&&erro!=='no-speech'&&erro!=='aborted'){mic=false;estado('waiting');
-   $('msg').textContent=erro==='network'?'O serviço de voz do navegador não respondeu. Continue por escrito ou com as sugestões.':erro==='audio-capture'?'Não encontrei um microfone. Continue por escrito ou com as sugestões.':'O microfone não está autorizado aqui. Continue por escrito, ou abra esta página no Chrome ou no Edge, autorize o microfone e ligue de novo.';return}
-  pergunta('silencio')};
- try{r.start();estado('listening')}catch{mic=false;estado('waiting')}}
-async function responde(r){
- const id=++turno;fimR=r.fim?r:null;
- for(const s of r.sms)linha('sms',s+' (SMS simulada)');
- desenha(r.dados);linha('a',r.diz);log.push(['Nália',r.diz]);estado('speaking');sugere(r.sugestoes);
- await fala(r.fala,id);
- if(id!==turno||!c)return;
- if(fimR){if(r.fim==='Passada a uma pessoa')linha('s','A chamada passou para Dércio, da equipa (simulado).');return termina(r.resumo)}
- escuta(id)}
-/* envia um turno ao servidor; se entretanto a chamada acabou, a resposta é ignorada */
-async function pergunta(acao,x={}){
- const id=++turno,de=c;estado('thinking');$('chips').replaceChildren();
- try{const r=await pede(acao,{id:c,...x});if(id===turno&&c===de)responde(r)}
- catch(e){if(id!==turno||c!==de)return;$('msg').textContent=e.message;if([404,409,429].includes(e.estado))return termina(null);estado('waiting');sugere(x.texto?[x.texto]:[])}}
-function recebe(t){if(!c||fimR||modo==='thinking')return;paraMic();syn?.cancel();$('msg').textContent='';linha('c',t);log.push(['Cliente',t]);pergunta('dizer',{texto:t})}
-const dur=()=>{const s=Math.floor((Date.now()-t0)/1e3);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-async function liga(){
- if(aLigar)return;aLigar=true;$('go').disabled=true;estado('thinking');
- $('msg').textContent='';$('log').replaceChildren();$('sum').hidden=true;log=[];mic=!!Rec;fimR=null;
- if(!Rec)$('msg').textContent='Este navegador não reconhece voz. Escreva ou use as sugestões, ou abra no Chrome ou no Edge.';
- if(!vozes.length)$('msg').textContent+=' Este navegador não tem voz portuguesa, por isso a Nália responde por texto.';
- /* alguns telemóveis só deixam falar se a voz começar no toque */
- if(syn){const u=new SpeechSynthesisUtterance(' ');u.volume=0;syn.speak(u)}
- try{const r=await pede('iniciar',{tel:$('who').value,equipa:$('team').value==='1'});
-  c=r.id;t0=Date.now();tick=setInterval(()=>$('clock').textContent=dur(),500);ativo(true);responde(r)}
- catch(e){estado('');$('msg').textContent=e.message}
- aLigar=false;$('go').disabled=false}
-function ativo(v){$('go').textContent=v?'Desligar':'Ligar';$('go').className=v?'on':'';for(const i of['text','send'])$(i).disabled=!v;for(const i of['who','team'])$(i).disabled=v}
-function termina(r){
- turno++;paraMic();syn?.cancel();clearInterval(tick);const d=dur();c=null;fimR=null;
- linha('s','Chamada terminada, '+d);estado('');$('chips').replaceChildren();ativo(false);if(r)resumo(r,d)}
-async function desliga(){
- if(!c)return;const id=c,f=fimR;termina(f?.resumo);if(f)return;
- try{const r=await pede('desligar',{id});if(!c){resumo(r.resumo,$('clock').textContent);desenha(r.dados)}}catch{}}
-function resumo(r,d){
- const L=[['Resultado',r.resultado],['Cliente',`${r.quem}, ${r.tel}`],['Assunto',r.assunto],['Identidade',r.identidade],['O que foi feito',r.feito.join('. ')||'Nada foi registado'],['Passo seguinte',r.seguinte],['Duração',d]];
- const h=document.createElement('h3'),dl=document.createElement('dl'),w=document.createElement('div'),b=document.createElement('button');
- h.textContent='Resumo da chamada';for(const[a,x]of L){const p=document.createElement('dt'),q=document.createElement('dd');p.textContent=a;q.textContent=x;dl.append(p,q)}
- b.textContent='Copiar resumo e conversa';b.onclick=async()=>{const t=L.map(x=>x.join(': ')).join('\n')+'\n\n'+log.map(x=>x.join(': ')).join('\n');try{await navigator.clipboard.writeText(t);b.textContent='Copiado'}catch{b.textContent='Não foi possível copiar'}};
- w.append(b);$('sum').replaceChildren(h,dl,w);$('sum').hidden=false}
-$('go').onclick=()=>c?desliga():liga();
-$('cut').onclick=()=>{const id=++turno;syn?.cancel();if(fimR)return desliga();escuta(id)};
-$('type').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t&&c&&!fimR&&modo!=='thinking'){$('text').value='';recebe(t)}};
-addEventListener('pagehide',()=>{syn?.cancel();if(c&&!fimR)pede('desligar',{id:c}).catch(()=>{})});
-pede('dados').then(desenha).catch(e=>$('msg').textContent=e.message);
+$('setores').append(...SETORES.map(s => { const b = el('button', s[1]); b.type = 'button'; b.dataset.s = s[0]; b.onclick = () => escolhe(s); return b; }));
+function erro(t, simples) { $('erro').hidden = !t; $('erro').replaceChildren(t || ''); if (simples) { const a = el('a', 'Usar a versão simples'); a.href = 'simples.html'; $('erro').append(' ', a, '.'); } }
+const rola = () => { $('conversa').scrollTop = 1e6; };
+function capta(campo, valor) {
+  campo = String(campo).trim().slice(0, 40); valor = String(valor).trim().slice(0, 160); if (!campo || !valor) return;
+  $('sem-dados').hidden = true; const d = ch.dados.find(x => x.campo.toLowerCase() === campo.toLowerCase());
+  const li = el('li'); li.append(el('span', campo), el('b', valor));
+  if (d) { if (d.valor === valor) return; d.valor = valor; d.li.replaceWith(li); d.li = li; } else { ch.dados.push({ campo, valor, li }); $('dados').append(li); }
 }
+function regista(titulo, texto) { $('sem-registo').hidden = true; const li = el('li'); li.append(el('b', titulo), texto); $('registo').append(li); }
+
+/* ---- uma chamada ---- */
+class Chamada {
+  constructor() { this.linhas = []; this.dados = []; this.abertas = {}; this.fontes = new Set(); this.prox = 0; this.presos = []; }
+  t() { return this.t0 ? Math.round((Date.now() - this.t0) / 100) / 10 : 0; }
+  estado(t) { if (!this.fim) $('estado').textContent = t; }
+
+  async liga() {
+    // o som tem de ser aberto no toque, senão alguns telemóveis bloqueiam-no
+    this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.ctx.resume();
+    this.saida = this.ctx.createAnalyser(); this.saida.fftSize = 256; this.saida.connect(this.ctx.destination);
+    this.estado('A ligar…');
+    const micro = this.microfone().catch(e => { this.semMicro = e.name; });
+    const p = await pede('abrir', { setor: setor[0], ...(setor[0] === 'propria' && { empresa: { nome: $('p-nome').value, oque: $('p-oque').value, factos: $('p-factos').value } }) });
+    this.id = p.id; $('empresa').textContent = p.empresa; await micro;
+    if (this.semMicro) erro(this.semMicro === 'NotAllowedError' ? 'O microfone não está autorizado. Autorize-o junto ao endereço da página e ligue de novo, ou continue por escrito.' : 'Não consegui usar o microfone. Continue por escrito ou ligue outro.');
+    if (this.fim) return;
+    await new Promise((ok, ko) => {
+      const w = this.ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(p.passe)}`);
+      w.binaryType = 'arraybuffer'; const lento = setTimeout(() => ko(new Error('O serviço de voz demorou demasiado. Tente de novo.')), 12000);
+      w.onopen = () => this.envia({ setup: { model: 'models/' + p.modelo } });
+      // as mensagens são tratadas por ordem
+      w.onmessage = e => { const m = JSON.parse(typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data)); if (m.setupComplete) { clearTimeout(lento); ok(); } else this.recebe(m); };
+      w.onclose = e => { clearTimeout(lento); console.warn('voz', e.code, e.reason); ko(new Error(/quota|limit|exhaust/i.test(e.reason) ? 'O limite grátis de voz de hoje acabou.' : 'A ligação de voz caiu.')); if (this.pronta && !this.fim) this.desliga('A ligação de voz caiu.'); };
+    });
+    this.pronta = true; this.t0 = Date.now(); this.estado('A atender…');
+    this.tique = setInterval(() => { $('relogio').textContent = mmss(this.t()); if (this.t() > p.minutos * 60) this.desliga('A demonstração chegou ao limite de ' + p.minutos + ' minutos.'); }, 500);
+    this.envia({ realtimeInput: { text: '[A chamada começou. Cumprimenta o cliente.]' } });
+  }
+  async microfone() {
+    if (!navigator.mediaDevices) throw Object.assign(new Error(), { name: 'NotFoundError' });
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (this.fim) return s.getTracks().forEach(t => t.stop());
+    this.mic = s; await this.ctx.audioWorklet.addModule('captura.js');
+    const o = this.ctx.createMediaStreamSource(s), n = new AudioWorkletNode(this.ctx, 'captura', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' });
+    this.entrada = this.ctx.createAnalyser(); this.entrada.fftSize = 256; o.connect(this.entrada); o.connect(n);
+    n.port.onmessage = e => { if (!this.pronta || this.fim) return; const b = new Uint8Array(e.data); let x = ''; for (let i = 0; i < b.length; i++) x += String.fromCharCode(b[i]); this.envia({ realtimeInput: { audio: { data: btoa(x), mimeType: 'audio/pcm;rate=16000' } } }); };
+  }
+  envia(o) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(o)); }
+  recebe(m) {
+    if (this.fim) return;
+    if (m.toolCall) this.ferramentas(m.toolCall.functionCalls || []);
+    const c = m.serverContent; if (!c) return;
+    if (c.interrupted) { this.cala(); delete this.abertas.Agente; }
+    if (c.inputTranscription?.text) this.diz('Cliente', c.inputTranscription.text);
+    if (c.outputTranscription?.text) this.diz('Agente', c.outputTranscription.text);
+    for (const p of c.modelTurn?.parts || []) if (p.inlineData?.data) { this.falou = true; this.toca(p.inlineData); }
+    if (c.turnComplete) { this.solta(); this.abertas = {}; this.guarda(); this.verifica(); }
+  }
+  solta() {
+    if (this.presos.length) this.envia({ toolResponse: { functionResponses: this.presos.map(x => ({ ...x, scheduling: this.falou || this.trata ? 'SILENT' : 'WHEN_IDLE' })) } });
+    this.presos = []; this.falou = this.trata = false;
+  }
+  /* junta os pedaços da transcrição na mesma fala */
+  diz(quem, texto) {
+    let l = this.abertas[quem];
+    if (!l) { if (!texto.trim()) return; if (quem === 'Cliente') delete this.abertas.Agente; l = this.abertas[quem] = { quem, texto: '', t: this.t(), p: el('p', '', quem === 'Cliente' ? 'c' : 'a') }; this.linhas.push(l); if (this.linhas.length === 1) $('conversa').replaceChildren(); $('conversa').append(l.p); }
+    l.texto = (l.texto + texto).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trimStart(); l.p.textContent = l.texto; rola();
+  }
+  toca({ data, mimeType }) {
+    const s = atob(data), n = s.length >> 1, taxa = +(/rate=(\d+)/.exec(mimeType || '')?.[1] || 24000), b = this.ctx.createBuffer(1, n, taxa), x = b.getChannelData(0);
+    for (let i = 0; i < n; i++) { const v = s.charCodeAt(i * 2) | s.charCodeAt(i * 2 + 1) << 8; x[i] = (v > 32767 ? v - 65536 : v) / 32768; }
+    const f = this.ctx.createBufferSource(); f.buffer = b; f.connect(this.saida); this.prox = Math.max(this.prox, this.ctx.currentTime + 0.06); f.start(this.prox); this.prox += b.duration;
+    this.fontes.add(f); this.estado('A falar'); f.onended = () => { this.fontes.delete(f); this.verifica(); };
+  }
+  cala() { for (const f of this.fontes) { f.onended = null; try { f.stop(); } catch {} } this.fontes.clear(); this.prox = 0; this.estado('A ouvir'); }
+  verifica() { if (this.fontes.size || this.fim) return; this.estado('A ouvir'); if (this.acaba) setTimeout(() => { if (!this.fontes.size) this.desliga(); }, 700); }
+  async ferramentas(fs) {
+    // só anotou dados: responde no fim do turno, para o agente continuar a falar se ficou calado
+    const so = fs.every(f => f.name === 'captar'); if (!so) this.trata = true;
+    const r = (await Promise.all(fs.map(async f => {
+      const a = f.args || {}; let response = { ok: true }, extra = {};
+      if (f.name === 'captar') { capta(a.campo, a.valor); extra = { scheduling: 'SILENT' }; if (so) { this.presos.push({ id: f.id, name: f.name, response }); return null; } }
+      else if (f.name === 'terminar_chamada') { this.acaba = true; setTimeout(() => this.verifica(), 4000); }
+      else if (f.name === 'passar_a_pessoa') { this.passou = String(a.motivo || 'Pedido do cliente').slice(0, 200); this.acaba = true; setTimeout(() => this.verifica(), 4000); }
+      else {
+        this.estado(f.name === 'ver_vagas' ? 'A ver a agenda' : 'A registar');
+        try { response = await pede('ferramenta', { id: this.id, nome: f.name, args: a }); } catch { response = { erro: 'o sistema não respondeu; oferece-te para anotar um recado' }; }
+        if (response.ok) regista({ marcacao: 'Marcação', pedido: 'Pedido', avaria: 'Avaria', recado: 'Recado' }[response.tipo] + ' ' + response.numero, response.resumo);
+      }
+      return { id: f.id, name: f.name, response, ...extra };
+    }))).filter(Boolean);
+    if (!this.fim && r.length) this.envia({ toolResponse: { functionResponses: r } });
+  }
+  escreve(t) { this.cala(); this.abertas = {}; this.diz('Cliente', t); this.abertas = {}; this.envia({ realtimeInput: { text: t } }); }
+  corpo() { return { id: this.id, linhas: this.linhas.map(({ quem, texto, t }) => ({ quem, texto, t })), dados: this.dados.map(({ campo, valor }) => ({ campo, valor })) }; }
+  guarda() { if (this.id && !this.fim) pede('guardar', this.corpo()).catch(() => {}); }
+  async desliga(razao) {
+    if (this.fim) return; this.fim = true; clearInterval(this.tique); this.cala(); this.ws?.close(); this.mic?.getTracks().forEach(t => t.stop()); this.ctx?.close().catch(() => {});
+    if (razao) erro(razao);
+    if (ch === this) { ch = null; botoes(false); $('estado').textContent = 'Chamada terminada'; }
+    if (!this.id) return;
+    if (this.linhas.length) { $('conversa').append(el('p', this.passou ? 'A chamada passou para uma pessoa da equipa (simulado).' : 'Chamada terminada', 's')); rola(); }
+    const sem = $('sem-registo'); if (this.linhas.length) { sem.hidden = false; sem.textContent = 'A preparar o resumo…'; }
+    try { const { resumo } = await pede('fechar', { ...this.corpo(), passou: !!this.passou, motivo: this.passou }); if (!ch) { sem.hidden = true; sem.textContent = 'O pedido registado e o resumo da chamada.'; if (resumo.texto) regista('Resumo', resumo.texto); if (resumo.resultado === 'Sem conversa' && !resumo.texto) sem.hidden = false; } }
+    catch { sem.textContent = 'Não consegui guardar o resumo desta chamada.'; }
+  }
+}
+function botoes(v) { if (v) document.querySelector('.fone').classList.remove('parado'); $('ligar-bt').textContent = v ? 'Desligar' : 'Ligar agora'; $('ligar-bt').className = 'bt ' + (v ? 'cai' : 'sol'); $('escreve').hidden = !v; for (const b of $('setores').children) b.disabled = v; for (const i of $('propria').elements) i.disabled = v; }
+$('ligar-bt').onclick = async () => {
+  if (ch) return ch.desliga();
+  if (setor[0] === 'propria' && ($('p-nome').value.trim().length < 2 || $('p-factos').value.trim().length < 10)) return erro('Escreva o nome da empresa e o que o agente deve saber sobre ela.');
+  escolhe(setor); if (innerWidth < 900) document.querySelector('.fone').scrollIntoView({ block: 'start' }); const c = ch = new Chamada(); botoes(true);
+  try { await c.liga(); } catch (e) { if (!c.fim) { await c.desliga(); erro(e.message, true); $('estado').textContent = 'Pronto para atender'; } }
+};
+$('escreve').onsubmit = e => { e.preventDefault(); const t = $('texto').value.trim(); if (t && ch?.pronta) { $('texto').value = ''; ch.escreve(t); } };
+$('propria').onsubmit = e => e.preventDefault();
+addEventListener('pagehide', () => { if (ch?.id) { const c = ch; pede('fechar', { ...c.corpo(), passou: !!c.passou, motivo: c.passou }).catch(() => {}); } });
+
+/* ---- onda: a voz do agente a amarelo, a do cliente a verde ---- */
+const tela = $('onda').getContext('2d'), nivel = a => { if (!a) return 0; const b = new Uint8Array(a.fftSize); a.getByteTimeDomainData(b); let m = 0; for (const v of b) m = Math.max(m, Math.abs(v - 128)); return m / 128; };
+const barras = Array(16).fill(0);
+(function desenha() {
+  const s = nivel(ch?.saida), n = Math.max(s, nivel(ch?.entrada)); barras.push(n); barras.shift();
+  tela.clearRect(0, 0, 184, 72); tela.fillStyle = s > 0.02 ? '#e59500' : '#1c7a5c';
+  barras.forEach((v, i) => { const h = 5 + Math.min(1, v * 1.6) * 62; tela.beginPath(); tela.roundRect ? tela.roundRect(i * 11.5, 36 - h / 2, 6, h, 3) : tela.rect(i * 11.5, 36 - h / 2, 6, h); tela.fill(); });
+  setTimeout(() => requestAnimationFrame(desenha), ch ? 45 : 250);
+})();
+escolhe(setor);
