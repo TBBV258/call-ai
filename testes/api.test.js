@@ -36,3 +36,18 @@ test('recusas', async () => {
   assert.strictEqual((await p('dados', {}, { origin: 'https://mau.example' })).s, 403);
   assert.strictEqual((await p('dados', {}, { origin: 'https://tbbv258.github.io' })).h.get('access-control-allow-origin'), 'https://tbbv258.github.io');
 });
+test('empresas: criar, suspender, limite de minutos e acesso', { skip: !!process.env.SESSAO }, async () => {
+  assert.strictEqual((await p('empresasLista')).s, 401);
+  assert.strictEqual((await p('empresaGuarda', { sessao: 'a.outro.x' })).s, 403);
+  const e = { sessao: COD, nome: 'Papelaria Teste', telefone: '', responsavel: '', plano: 'Pro', minutos: 1000, preco: 6500, estado: 'ativa', oque: 'papelaria', factos: 'Aberta das 8 às 17. Fotocópias a 3 MT.' };
+  assert.strictEqual((await p('empresaGuarda', { ...e, factos: '' })).s, 400);
+  assert.strictEqual((await p('empresaGuarda', { ...e, preco: 'x' })).s, 400);
+  const { id } = await p('empresaGuarda', e); assert.ok(id);
+  const pub = await p('empresaPublica', { id }); assert.strictEqual(pub.nome, e.nome); assert.ok(!('factos' in pub) && !('preco' in pub));
+  assert.ok((await p('empresaGuarda', { ...e, id, preco: 7000 })).id);
+  const l = await p('empresasLista', { sessao: COD }); assert.strictEqual(l.empresas.find(x => x.id === id).preco, 7000);
+  assert.ok((await p('empresaEstado', { sessao: COD, id, estado: 'suspensa' })).ok);
+  assert.strictEqual((await p('empresaPublica', { id })).s, 404);
+  assert.strictEqual((await p('abrir', { setor: 'empresa', id })).s, 403);
+  assert.strictEqual((await p('abrir', { setor: 'empresa', id: 'x' })).s, 400);
+});

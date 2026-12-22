@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<title>SuperAdmin, Walaka Voice AI</title>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;600;700&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=add_business,call,call_end,check,dashboard,download,edit,event_available,expand_more,fact_check,groups,link,logout,monitoring,phone_in_talk,receipt_long,refresh,search,storefront,summarize,timer&display=block">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo"><div class="lim"><a class="marca" href="./" aria-label="Walaka Voice AI, página inicial"><img src="marca.png" width="320" height="185" alt=""><span><b>WALAKA</b><small>VOICE AI</small></span></a><span class="et info">SuperAdmin</span><nav class="abas" id="abas" aria-label="Vistas" hidden><button data-v="empresas"><span class="ic" aria-hidden="true">storefront</span>Empresas</button><button data-v="faturacao"><span class="ic" aria-hidden="true">receipt_long</span>Faturação</button><button data-v="consumo"><span class="ic" aria-hidden="true">timer</span>Consumo de voz</button></nav>
+<div class="dir"><a href="./">Página pública</a><a href="equipa.html">Área da equipa</a><button class="bt nu so" id="sair">Sair</button><button class="bt so" id="junta"><span class="ic" aria-hidden="true">add_business</span>Adicionar empresa</button></div></div></header>
+<main>
+<section class="lim porta" id="porta">
+<form id="entrar" class="cx"><h1>SuperAdmin</h1><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Palavra-passe<input id="senha" type="password" autocomplete="current-password" required></label><button class="bt">Entrar</button><button type="button" class="bt nu" id="esqueci">Esqueci-me da palavra-passe</button><p class="nada">Use a conta que já tem no recolixo.</p></form>
+<form id="nova" class="cx" hidden><h1>Nova palavra-passe</h1><label>Escolha uma palavra-passe<input id="nova1" type="password" autocomplete="new-password" minlength="10" required></label><label>Repita a palavra-passe<input id="nova2" type="password" autocomplete="new-password" minlength="10" required></label><button class="bt">Guardar e entrar</button><p class="nada">Pelo menos 10 caracteres. Passa a valer também no recolixo.</p></form>
+<p id="aviso" role="status"></p>
+</section>
+<p class="lim mau" id="msg" role="alert"></p>
+<div class="lim painel" id="dentro" hidden>
+<div class="cimo"><div><h1 id="titulo">Empresas clientes</h1><p class="nada" id="subtitulo"></p></div></div>
+<div class="nums" id="nums"></div>
+<div id="v-empresas" class="gestao"><div class="esq"><div class="cimo"><div class="seg" id="filtro" role="group" aria-label="Estado"></div><label class="busca"><span class="ic" aria-hidden="true">search</span><input id="busca" type="search" placeholder="Procurar empresa…" aria-label="Procurar empresa"></label></div>
+<div class="cx tab"><table><thead><tr><th>Empresa</th><th>Plano</th><th>Minutos</th><th>Estado</th><th></th></tr></thead><tbody id="linhas"></tbody></table></div></div>
+<article class="cx conta" id="conta-emp"></article></div>
+<div class="cx tab" id="v-faturacao" hidden></div>
+<div class="cx tab" id="v-consumo" hidden></div>
+</div>
+<dialog id="janela" aria-labelledby="j-tit"><form id="ed"><h2 id="j-tit"></h2><p class="nada" id="j-nota"></p>
+<label>Nome da empresa<input name="nome" maxlength="60" required></label><label>Telefone<input name="telefone" type="tel" maxlength="30" placeholder="+258"></label>
+<label>Responsável<input name="responsavel" type="email" maxlength="120" placeholder="email"></label><label>Estado<select name="estado"><option value="teste">Em teste</option><option value="ativa">Ativa</option><option value="suspensa">Suspensa</option></select></label>
+<label>Plano<select name="plano"><option>Starter</option><option>Pro</option><option>Enterprise</option></select></label><div class="par"><label>Minutos por mês<input name="minutos" type="number" min="1" max="1000000" required></label><label>Preço (MZN/mês)<input name="preco" type="number" min="0" max="100000000" required></label></div>
+<label class="larga so-real">O que a empresa faz<input name="oque" maxlength="160" placeholder="farmácia, na Baixa de Maputo"></label>
+<label class="larga so-real">O que o agente deve saber<textarea name="factos" maxlength="1500" placeholder="Horário, serviços, preços, entregas, formas de pagamento…"></textarea></label>
+<p class="mau larga" id="j-erro" role="alert"></p><div class="linha larga"><button class="bt">Guardar</button><button type="button" class="bt nu" id="j-fecha">Cancelar</button></div></form></dialog>
+</main>
+<script src="config.js"></script>
+<script src="sessao.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

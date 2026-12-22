@@ -1,5 +1,6 @@
 /* Chamadas com voz em tempo real. O navegador fala diretamente com a Google através de um passe
    de uso único, criado aqui e preso a estas instruções. A chave nunca sai do servidor. */
+import { paraChamada } from './empresas.js';
 import { SETORES, propria, instrucoes, ferramentas, horas, limpa } from './setores.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
@@ -9,9 +10,10 @@ export const MINUTOS = 8;
 export function criaVoz(sql, chave, { Erro, UUID, agora, origemDe }) {
   const google = (caminho, corpo, ms = 8000) => fetch(API + caminho, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(ms) });
 
-  async function abrir({ setor, empresa }, ip) {
+  async function abrir({ setor, empresa, id }, ip) {
     if (!chave) throw new Erro(503, 'A voz com IA ainda não está ligada.');
-    const s = setor === 'propria' ? propria(empresa) : Object.hasOwn(SETORES, setor ?? '') ? SETORES[setor] : null;
+    const cliente = await paraChamada(sql, Erro, UUID, { setor, id });
+    const s = setor === 'empresa' ? propria(cliente) : setor === 'propria' ? propria(empresa) : Object.hasOwn(SETORES, setor ?? '') ? SETORES[setor] : null;
     if (!s) throw new Erro(400, setor === 'propria' ? 'Escreva o nome da empresa e alguma informação sobre ela.' : 'Setor inválido.');
     const origem = await origemDe(ip);
     const [n] = await sql`select count(*) filter (where origem = ${origem} and inicio > now() - interval '1 hour')::int as hora, count(*)::int as dia
@@ -33,7 +35,7 @@ export function criaVoz(sql, chave, { Erro, UUID, agora, origemDe }) {
     if (!r.ok) { console.error('passe', r.status, (await r.text()).slice(0, 300)); throw new Erro(503, r.status === 429 ? 'O limite grátis de voz de hoje acabou.' : 'O serviço de voz não está disponível.'); }
     const { name } = await r.json();
     await sql`delete from call_ai.chamadas where inicio < now() - interval '30 days'`;
-    const [x] = await sql`insert into call_ai.chamadas (origem, setor, empresa, estado) values (${origem}, ${setor}, ${s.nome}, '{}') returning id`;
+    const [x] = await sql`insert into call_ai.chamadas (origem, setor, empresa, empresa_id, estado) values (${origem}, ${setor}, ${s.nome}, ${cliente?.id ?? null}, '{}') returning id`;
     return { id: x.id, passe: name, modelo: VOZ, empresa: s.nome, minutos: MINUTOS };
   }
 

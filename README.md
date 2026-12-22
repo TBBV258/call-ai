@@ -1,10 +1,10 @@
-# Call AI
+# Walaka Voice AI
 
 Protótipo de atendimento telefónico com IA. A pessoa liga pelo navegador, fala, e o agente responde por voz, marca, regista e passa a uma pessoa. As empresas da demonstração são fictícias.
 
 | Parte | Onde |
 | :-- | :-- |
-| Página de chamada e área da equipa (`site/`) | GitHub Pages, publicada a cada alteração em `main` |
+| Página de chamada, área da equipa e SuperAdmin (`site/`) | GitHub Pages, publicada a cada alteração em `main` |
 | Servidor (`supabase/functions/call-ai`) | Função do Supabase |
 | Dados (`supabase/migrations`) | Esquema `call_ai`, no projeto recolixo. Não usa outras tabelas |
 | Voz | Gemini Live, da Google |
@@ -15,7 +15,7 @@ Protótipo de atendimento telefónico com IA. A pessoa liga pelo navegador, fala
 3. Quando o agente precisa de ver horas livres ou de registar, a página pede ao servidor, que valida e guarda.
 4. No fim, o servidor guarda a transcrição e os dados captados, e escreve o resumo.
 
-Empresas, preços, horários e instruções do agente: `setores.js`.
+Empresas de demonstração, preços, horários e instruções do agente: `setores.js`. As empresas clientes criam-se no SuperAdmin (`admin.html`, `empresas.js`) e atendem em `./?e=<id>`. Uma empresa suspensa, ou sem minutos no mês, deixa de ser atendida.
 A versão simples, por guião e sem IA, está em `simples.html`, `logica.js` e `motor.js`.
 
 ## Segurança
