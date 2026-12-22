@@ -84,7 +84,7 @@ class Chamada {
   diz(quem, texto) {
     let l = this.abertas[quem];
     if (!l) { if (!texto.trim()) return; if (quem === 'Cliente') delete this.abertas.Agente; l = this.abertas[quem] = { quem, texto: '', t: this.t(), p: el('p', '', quem === 'Cliente' ? 'c' : 'a') }; this.linhas.push(l); if (this.linhas.length === 1) $('conversa').replaceChildren(); $('conversa').append(l.p); }
-    l.texto = (l.texto + texto).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trimStart(); l.p.textContent = l.texto; rola();
+    l.texto = (l.texto + texto).replace(/<[^>]*>|\{[^{}]*\}/g, ' ').replace(/\s+/g, ' ').trimStart(); l.p.textContent = l.texto.replace(/[<{][^>}]*$/, ''); l.p.hidden = !l.p.textContent.trim(); rola();
   }
   toca({ data, mimeType }) {
     const s = atob(data), n = s.length >> 1, taxa = +(/rate=(\d+)/.exec(mimeType || '')?.[1] || 24000), b = this.ctx.createBuffer(1, n, taxa), x = b.getChannelData(0);
