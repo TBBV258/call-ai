@@ -84,7 +84,7 @@ function resumo(r,d){
  w.append(b);$('sum').replaceChildren(h,dl,w);$('sum').hidden=false}
 $('go').onclick=()=>c?desliga():liga();
 $('cut').onclick=()=>{const id=++turno;syn?.cancel();if(fimR)return desliga();escuta(id)};
-$('type').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t){$('text').value='';recebe(t)}};
+$('type').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t&&c&&!fimR&&modo!=='thinking'){$('text').value='';recebe(t)}};
 addEventListener('pagehide',()=>{syn?.cancel();if(c&&!fimR)pede('desligar',{id:c}).catch(()=>{})});
 pede('dados').then(desenha).catch(e=>$('msg').textContent=e.message);
 }
