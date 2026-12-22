@@ -1,0 +1,132 @@
+/* Atende chamadas telefónicas por turnos: a Twilio ouve e fala, o Gemini decide o que dizer.
+   Feito para a conta grátis da Twilio, que não deixa passar o som em tempo real, espera no máximo
+   5 segundos por resposta e corta a chamada ao fim de 10 passos. */
+import { criaVoz } from '../call-ai/voz.js';
+import { paraChamada } from '../call-ai/empresas.js';
+import { SETORES, instrucoes, ferramentas, limpa } from '../call-ai/setores.js';
+
+export class Erro extends Error { constructor(estado, texto) { super(texto); this.estado = estado; } }
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const agora = () => new Date(Date.now() + 2 * 36e5); // Moçambique é sempre UTC+2
+const PRAZO = 4000, PASSOS = 8, POR_DIA = 60;
+const MODELOS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'];
+const VOZ = 'Polly.Ines-Neural'; // português de Portugal; não há voz moçambicana
+const PISTAS = 'M-Pesa,e-Mola,meticais,Maputo,Matola,Polana,Sommerschield,Malhangalene,Costa do Sol,Xipamanine,Zimpeto,Machava,matapa,botija de gás,garrafão de água,reservar mesa,marcar consulta,limpeza dentária,revisão,reboque,quarto duplo';
+const TELEFONE = `
+
+NESTA CHAMADA
+- O que escreves é lido em voz alta. Escreve só a fala, em texto simples, sem símbolos, listas nem emojis. No máximo duas frases curtas.
+- Usa o português falado em Moçambique, com naturalidade e sem exagerar.
+- O que o cliente diz chega transcrito e pode ter erros. Interpreta pelo sentido; se for importante e ambíguo, confirma.
+- A chamada é curta: junta perguntas simples numa só frase quando fizer sentido.`;
+const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const xml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
+const diz = t => `<Say voice="${VOZ}" language="pt-PT">${xml(t)}</Say>`;
+const doc = x => `<?xml version="1.0" encoding="UTF-8"?><Response>${x}</Response>`;
+
+/* `base` é o endereço público desta função; `depois` corre trabalho sem atrasar a resposta */
+export function cria(sql, chave, { base, depois, api = 'https://generativelanguage.googleapis.com/v1beta', prazo = PRAZO }) {
+  const voz = criaVoz(sql, chave, { Erro, UUID, agora, origemDe: async () => 'telefone' });
+  const pergunta = (k, id, n, texto) => doc(`<Gather input="speech" language="pt-PT" speechModel="experimental_conversations" speechTimeout="1" timeout="6" actionOnEmptyResult="true" method="POST" hints="${xml(PISTAS)}" action="${xml(`${base}?k=${k}&id=${id}&n=${n}`)}">${diz(texto)}</Gather>`);
+  const adeus = t => doc(diz(t) + '<Hangup/>');
+
+  async function modelo(m, corpo, ms) {
+    const r = await fetch(`${api}/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(ms) });
+    if (!r.ok) { await r.body?.cancel(); throw new Error(`${m} ${r.status}`); }
+    const c = (await r.json()).candidates?.[0]?.content;
+    if (!c?.parts?.some(p => p.functionCall || p.text?.trim())) throw new Error(m + ' vazio');
+    return c;
+  }
+  /* se o primeiro modelo demorar ou falhar, o segundo entra em paralelo */
+  async function pensa(corpo, ate) {
+    const resta = () => ate - Date.now();
+    if (resta() < 300) throw new Error('sem tempo');
+    const um = modelo(MODELOS[0], corpo, resta());
+    const dois = Promise.race([um.then(() => new Promise(() => {}), () => {}), new Promise(r => setTimeout(r, Math.min(1500, resta() / 2)))]).then(() => modelo(MODELOS[1], corpo, Math.max(1, resta())));
+    dois.catch(() => {});
+    return await Promise.any([um, dois]);
+  }
+
+  async function comeca(k, setor, tel) {
+    const s = Object.hasOwn(SETORES, setor) ? SETORES[setor] : null;
+    if (!s) throw new Erro(400, 'Setor inválido.');
+    const empresa = await paraChamada(sql, Erro, UUID, { setor });
+    const [{ n }] = await sql`select count(*)::int as n from call_ai.chamadas where origem = 'telefone' and inicio > now() - interval '1 day'`;
+    if (n >= POR_DIA) return adeus('Já houve muitas chamadas de teste hoje. Tente amanhã.');
+    const h = agora().getUTCHours(), ola = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}, ${s.nome}, fala o assistente virtual. Em que posso ajudar?`;
+    const estado = { historia: [{ role: 'user', parts: [{ text: '[A chamada começou.]' }] }, { role: 'model', parts: [{ text: ola }] }], vazios: 0, passo: 0 };
+    const linhas = [{ quem: 'Agente', texto: ola, t: 0 }];
+    const [c] = await sql`insert into call_ai.chamadas (origem, setor, empresa, empresa_id, tel, estado, linhas) values ('telefone', ${setor}, ${s.nome}, ${empresa?.id ?? null}, ${tel}, ${sql.json(estado)}, ${sql.json(linhas)}) returning id`;
+    return pergunta(k, c.id, 1, ola);
+  }
+
+  async function turno(k, id, n, ouvido) {
+    const ate = Date.now() + prazo;
+    if (!UUID.test(id)) throw new Erro(400, 'Chamada inválida.');
+    const [l] = await sql`select *, extract(epoch from now() - inicio)::float8 as seg from call_ai.chamadas where id = ${id} and origem = 'telefone' and inicio > now() - interval '15 minutes'`;
+    if (!l) throw new Erro(404, 'Esta chamada não existe.');
+    const e = l.estado, linhas = l.linhas, s = SETORES[l.setor], t = Math.round(l.seg * 10) / 10;
+    if (n <= e.passo && e.resposta) return e.resposta; // a Twilio repetiu o pedido
+    let fala, fim = null;
+    if (!ouvido) {
+      e.vazios++;
+      if (e.vazios >= 3 || n > PASSOS) { fala = 'Não estou a ouvir. Pode ligar de novo quando quiser. Obrigado.'; fim = {}; }
+      else fala = 'Desculpe, não ouvi. Pode repetir, por favor?';
+    } else {
+      e.vazios = 0; linhas.push({ quem: 'Cliente', texto: ouvido, t });
+      e.historia.push({ role: 'user', parts: [{ text: ouvido }] });
+      const nota = n >= PASSOS - 1 ? '\n- A chamada está quase no limite de tempo: conclui já e despede-te.' : '';
+      const instr = instrucoes(s, agora()).split('\n').filter(x => !x.includes('captar')).join('\n') + TELEFONE + nota;
+      const tools = ferramentas(s).map(x => ({ functionDeclarations: x.functionDeclarations.filter(f => f.name !== 'captar').map(({ behavior: _, ...f }) => f) }));
+      const inicio = e.historia.length;
+      try {
+        for (let volta = 0; volta < 3 && !fala; volta++) {
+          const c = await pensa({ systemInstruction: { parts: [{ text: instr }] }, contents: e.historia, tools, generationConfig: { temperature: 0.4, maxOutputTokens: 300 } }, ate);
+          e.historia.push(c);
+          const texto = limpa(c.parts.filter(p => p.text && !p.thought).map(p => p.text).join(' ').replace(/[*_#`]|\{[^{}]*\}|<[^<>]*>/g, ' '), 600), pedidos = c.parts.filter(p => p.functionCall).map(p => p.functionCall);
+          if (!pedidos.length) { if (!texto) throw new Error('resposta sem fala'); fala = texto; break; }
+          const respostas = [];
+          for (const f of pedidos) {
+            let r = { ok: true };
+            if (f.name === 'terminar_chamada') { fim = {}; fala ||= texto || 'Obrigado pela sua chamada. Até breve.'; }
+            else if (f.name === 'passar_a_pessoa') { fim = { passou: true, motivo: limpa(f.args?.motivo, 200) }; fala = texto || 'Vou passar o seu pedido a uma pessoa da equipa, que o contacta. Obrigado.'; }
+            else {
+              r = await voz.ferramenta({ id, nome: f.name, args: f.args });
+              // com o registo feito, responde logo: não se arrisca o prazo depois de gravar
+              if (r.ok && f.name === 'registar') fala = `Já está registado, com o número ${[...r.numero].join(', ')}. Posso ajudar em mais alguma coisa?`;
+            }
+            respostas.push({ functionResponse: { ...(f.id && { id: f.id }), name: f.name, response: r } });
+          }
+          e.historia.push({ role: 'user', parts: respostas });
+          if (fala) e.historia.push({ role: 'model', parts: [{ text: fala }] });
+        }
+      } catch (x) { console.error('turno', x.errors?.map(y => y.message).join('; ') || x.message); }
+      if (!fala) { e.historia.length = inicio; e.historia.push({ role: 'model', parts: [{ text: 'Desculpe, pode repetir?' }] }); fala = 'Desculpe, não percebi bem. Pode repetir, por favor?'; }
+      if (!fim && n > PASSOS) { fala = fala.replace(/\s*Posso ajudar em mais alguma coisa\?/, '') + ' A chamada de teste chegou ao limite. Obrigado e até breve.'; fim = {}; }
+    }
+    linhas.push({ quem: 'Agente', texto: fala, t: Math.round((l.seg + (Date.now() - ate + prazo) / 1000) * 10) / 10 });
+    e.passo = n; e.resposta = fim ? adeus(fala) : pergunta(k, id, n + 1, fala);
+    await sql`update call_ai.chamadas set estado = ${sql.json(e)}, linhas = ${sql.json(linhas)}, turnos = ${n}, ultima = now() where id = ${id}`;
+    if (fim) depois(voz.fechar({ id, linhas, dados: [], ...fim }).catch(x => console.error('fechar', x.message)));
+    return e.resposta;
+  }
+
+  return async q => {
+    const u = new URL(q.url), p = i => u.searchParams.get(i) ?? '', sai = (x, status = 200) => new Response(x, { status, headers: { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-store' } });
+    try {
+      if (!['POST', 'GET'].includes(q.method)) throw new Erro(405, 'Pedido recusado.');
+      const k = p('k'), [l] = await sql`select chave_sha256 from call_ai.tel_linha`;
+      if (!/^[\w-]{20,80}$/.test(k) || !l || await sha(k) !== l.chave_sha256) throw new Erro(403, 'Pedido recusado.');
+      const corpo = q.method === 'POST' ? await q.text() : '';
+      if (corpo.length > 50000) throw new Erro(413, 'Pedido demasiado grande.');
+      const f = new URLSearchParams(corpo || u.search), n = Number(p('n'));
+      if (!p('id')) return sai(await comeca(k, p('s') || 'restaurante', limpa(/^outbound/.test(f.get('Direction') ?? '') ? f.get('To') : f.get('From'), 30)));
+      if (!Number.isInteger(n) || n < 1 || n > 20) throw new Erro(400, 'Pedido inválido.');
+      return sai(await turno(k, p('id'), n, limpa(f.get('SpeechResult'), 500)));
+    } catch (e) {
+      if (e instanceof Erro && e.estado !== 429) return sai(doc('<Reject/>'), e.estado);
+      console.error(e);
+      return sai(adeus(e instanceof Erro ? e.message : 'O sistema teve um problema. Tente mais tarde, por favor.'));
+    }
+  };
+}

@@ -35,3 +35,7 @@ Testes da versão simples: `API=<endereço> SESSAO=<token> node --test testes/ap
 - Segredos da função: `WHATSAPP_TOKEN` e `WHATSAPP_APP_SECRET`. O resto configura-se na própria página, com uma conta da área da equipa.
 - A página tem de ficar aberta para atender. Serve para testar, não para uma linha permanente.
 - Teste: `BD=postgres://... node --test testes/whatsapp.test.js`, com uma base de dados vazia.
+
+## Chamadas telefónicas (teste na Twilio)
+A função `call-ai-telefone` atende por turnos, dentro dos limites da conta grátis da Twilio: sem som em tempo real, 5 segundos por resposta e 10 passos por chamada. O endereço leva uma chave (`?k=`), guardada na base de dados só como SHA-256; `&s=clinica` muda a empresa.
+- Teste: `BD=postgres://... node --test testes/telefone.test.js`, com uma base de dados vazia.
