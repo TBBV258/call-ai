@@ -22,7 +22,17 @@ function conta() {
   const fim = [];
   if (e.setor) fim.push(el('p', 'Empresa de demonstração. Suspender retira-a da página pública.', 'nada'));
   else { const url = new URL('./?e=' + e.id, location.href).href, c = el('button', null, 'bt nu'), t = el('span', 'Copiar link para ligar ao agente'); c.append(icone('link'), t); c.onclick = async () => { try { await navigator.clipboard.writeText(url); t.textContent = 'Link copiado'; } catch { prompt('Copie o link:', url); } setTimeout(() => { t.textContent = 'Copiar link para ligar ao agente'; }, 2000); }; fim.push(c); }
+  const doc = el('button', 'Documentos de teste', 'bt nu'), caixa = el('div'); doc.onclick = () => documentos(e, caixa); fim.push(doc, caixa);
   $('conta-emp').replaceChildren(topo, dl, ver, par, ...fim);
+}
+/* documentos fictícios que o agente pode consultar nesta empresa */
+async function documentos(e, caixa, ligar) {
+  const r = await tenta(() => equipa('empresaDocumentos', { id: e.id, ligar })); if (!r) return;
+  const b = (t, v) => { const x = el('button', t, 'bt nu'); x.onclick = () => documentos(e, caixa, v); return x; }, p = el('div', null, 'par');
+  if (!r.documentos) return caixa.replaceChildren(el('p', 'O agente ainda não consulta documentos desta empresa.', 'nada'), b('Criar documentos fictícios e ligar', true));
+  p.append(b('Criar de novo', true), b('Desligar', false)); const t = el('dl');
+  for (const d of r.lista) { const a = el('dt'), v = el('dd'); a.append(el('span', d.numero, 'mono'), el('br'), el('small', `${d.nome}, NUIT ${d.nuit}${d.telefone ? '' : ', sem telemóvel'}`)); v.append(mt(d.total), el('br'), el('small', d.estado === 'cancelled' ? 'cancelado' : d.pago >= d.total ? 'pago' : 'faltam ' + mt(d.total - d.pago))); t.append(a, v); }
+  caixa.replaceChildren(el('p', 'O agente consulta estes documentos fictícios. O código por SMS é simulado: aparece na página de chamada e na área da equipa.', 'nada'), t, p);
 }
 function abre(e) {
   editar = e?.id || null; const f = $('ed').elements; $('j-tit').textContent = e ? 'Editar ' + e.nome : 'Adicionar empresa'; $('j-erro').textContent = '';

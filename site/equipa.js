@@ -1,6 +1,7 @@
 let lista = [], atual = null, dias = 1, qual = new URLSearchParams(location.search).get('e') || '';
 const empresa = c => c.empresa || 'Embondeiro', resultado = c => c.aberta ? 'A decorrer' : c.resumo.resultado || 'Interrompida', quem = c => c.resumo.quem || c.dados.find(d => /^nome/i.test(d.campo))?.valor || 'Sem nome';
 const COR = { 'Informação dada': 'info', 'Sem conversa': 'neutra', Interrompida: 'neutra', 'Desligada pelo cliente': 'neutra', 'A decorrer': 'aviso2', 'Passada a uma pessoa': 'aviso2' }, etiqueta = c => el('span', resultado(c), 'et ' + (COR[resultado(c)] || 'boa'));
+const CONSULTA = { codigo_enviado: 'código enviado', respondida: 'estado dito ao cliente', nao_encontrado: 'dados não batem certo', codigo_errado: 'código errado', bloqueada: 'bloqueada, tentativas a mais', sem_telefone: 'cliente sem telemóvel registado', sem_identidade: 'consumidor final, recusada' };
 function descarrega(t, nome, tipo) { const a = el('a'), u = URL.createObjectURL(new Blob(['\ufeff' + t], { type: tipo })); a.href = u; a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
 function texto(c) {
   const q = c.resumo;
@@ -10,7 +11,7 @@ function ficha(c) {
   atual = c?.id; for (const b of $('calls').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.id === atual);
   if (!c) return $('ficha').replaceChildren(el('p', 'Sem chamadas neste período.', 'nada'));
   const q = c.resumo, topo = el('header'), h = el('div'); h.append(el('h2', quem(c)), el('p', `${empresa(c)} · ${quando(c.inicio)} · Duração ${mmss(c.duracao)}`, 'nada')); topo.append(h, etiqueta(c));
-  const dl = el('dl'); for (const [a, b] of [['Resultado', resultado(c)], ...(q.tel ? [['Telefone', q.tel]] : []), ...c.registos.map(r => [r.numero ? 'Registo ' + r.numero : 'Registo', r.dados.resumo || r.tipo]), ...c.dados.map(d => [d.campo, d.valor])]) dl.append(el('dt', a), el('dd', b));
+  const dl = el('dl'); for (const [a, b] of [['Resultado', resultado(c)], ...(q.tel ? [['Telefone', q.tel]] : []), ...c.registos.map(r => [r.numero ? 'Registo ' + r.numero : 'Registo', r.dados.resumo || r.tipo]), ...c.consultas.map(x => ['Consulta de documento', `${x.numero || x.tipo}: ${CONSULTA[x.resultado] || x.resultado}`]), ...(c.sms ? [['SMS simulado', c.sms]] : []), ...c.dados.map(d => [d.campo, d.valor])]) dl.append(el('dt', a), el('dd', b));
   const res = el('div', null, 'resumo'); res.append(el('span', 'Resumo da chamada'), el('p', q.texto));
   const tr = el('div', null, 'tr'); for (const l of c.linhas) { const p = el('p', null, l.quem === 'Agente' ? 'ag' : ''); p.append(el('i', mmss(l.t)), el('b', l.quem + ': '), l.texto); tr.append(p); }
   const d = el('button', 'Descarregar', 'bt nu'), x = el('button', 'Apagar', 'bt nu'), bt = el('div', null, 'linha'); let certeza = false;

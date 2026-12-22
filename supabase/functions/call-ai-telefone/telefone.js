@@ -19,6 +19,7 @@ NESTA CHAMADA
 - Usa o português falado em Moçambique, com naturalidade e sem exagerar.
 - O que o cliente diz chega transcrito e pode ter erros. Interpreta pelo sentido; se for importante e ambíguo, confirma.
 - Nunca digas que vais ver ou verificar: chama logo a ferramenta, sem texto, e responde já com o resultado.
+- Quando pedires o NUIT ou o código do SMS, diz que também pode marcar no teclado do telefone. Se vierem algarismos a menos, pede tudo de novo.
 - A chamada é curta: junta perguntas simples numa só frase quando fizer sentido.`;
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const dia = d => { const x = new Date(d + 'T00:00:00Z'); return isNaN(x) ? '' : DIAS[x.getUTCDay()]; };
@@ -31,7 +32,7 @@ const doc = x => `<?xml version="1.0" encoding="UTF-8"?><Response>${x}</Response
 export function cria(sql, chave, { base, depois, api = 'https://generativelanguage.googleapis.com/v1beta', prazo = PRAZO, abandono = 75000 }) {
   const voz = criaVoz(sql, chave, { Erro, UUID, agora, origemDe: async () => 'telefone' });
   const semIA = criaVoz(sql, undefined, { Erro, UUID, agora, origemDe: async () => 'telefone' });
-  const pergunta = (k, id, n, texto) => doc(`<Gather input="speech" language="pt-PT" speechModel="experimental_conversations" speechTimeout="1" timeout="6" actionOnEmptyResult="true" method="POST" hints="${xml(PISTAS)}" action="${xml(`${base}?k=${k}&id=${id}&n=${n}`)}">${diz(texto)}</Gather>`);
+  const pergunta = (k, id, n, texto) => doc(`<Gather input="dtmf speech" finishOnKey="#" language="pt-PT" speechModel="experimental_conversations" speechTimeout="1" timeout="6" actionOnEmptyResult="true" method="POST" hints="${xml(PISTAS)}" action="${xml(`${base}?k=${k}&id=${id}&n=${n}`)}">${diz(texto)}</Gather>`);
   const adeus = t => doc(diz(t) + '<Hangup/>');
 
   /* a Twilio não avisa quando o cliente desliga a meio: se a conversa não avançar, fecha-se aqui, com resumo.
@@ -84,7 +85,8 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
     if (!UUID.test(id)) throw new Erro(400, 'Chamada inválida.');
     const [l] = await sql`select *, extract(epoch from now() - inicio)::float8 as seg from call_ai.chamadas where id = ${id} and origem = 'telefone' and inicio > now() - interval '15 minutes'`;
     if (!l) throw new Erro(404, 'Esta chamada não existe.');
-    const e = l.estado, linhas = l.linhas, s = SETORES[l.setor], t = Math.round(l.seg * 10) / 10;
+    const [emp] = l.empresa_id ? await sql`select documentos from call_ai.empresas where id = ${l.empresa_id}` : [];
+    const e = l.estado, linhas = l.linhas, s = { ...SETORES[l.setor], documentos: !!emp?.documentos }, t = Math.round(l.seg * 10) / 10;
     if (n <= e.passo && e.resposta) return e.resposta; // a Twilio repetiu o pedido
     if (l.fim) return adeus('Esta chamada já terminou. Pode ligar de novo. Obrigado.');
     let fala, fim = null, espera = false;
@@ -149,9 +151,9 @@ export function cria(sql, chave, { base, depois, api = 'https://generativelangua
       const corpo = q.method === 'POST' ? await q.text() : '';
       if (corpo.length > 50000) throw new Erro(413, 'Pedido demasiado grande.');
       const f = new URLSearchParams(corpo || u.search), n = Number(p('n'));
-      if (!p('id')) return sai(await comeca(k, p('s') || 'restaurante', limpa(/^outbound/.test(f.get('Direction') ?? '') ? f.get('To') : f.get('From'), 30), limpa(f.get('SpeechResult'), 500), ate));
+      if (!p('id')) return sai(await comeca(k, p('s') || 'restaurante', limpa(/^outbound/.test(f.get('Direction') ?? '') ? f.get('To') : f.get('From'), 30), limpa(f.get('Digits') || f.get('SpeechResult'), 500), ate));
       if (!Number.isInteger(n) || n < 1 || n > 20) throw new Erro(400, 'Pedido inválido.');
-      return sai(await turno(k, p('id'), n, limpa(f.get('SpeechResult'), 500), ate));
+      return sai(await turno(k, p('id'), n, limpa(f.get('Digits') || f.get('SpeechResult'), 500), ate));
     } catch (e) {
       if (e instanceof Erro && e.estado !== 429) return sai(doc('<Reject/>'), e.estado);
       console.error(e);

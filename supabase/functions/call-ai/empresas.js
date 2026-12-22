@@ -1,10 +1,11 @@
 /* Empresas clientes: gestão no SuperAdmin e o que a página de chamada precisa de saber */
+import { criaTeste, listaTeste } from './documentos.js';
 import { limpa, propria } from './setores.js';
 
 const PLANOS = ['Starter', 'Pro', 'Enterprise'], ESTADOS = ['ativa', 'teste', 'suspensa'];
 const MES = `date_trunc('month', now() at time zone 'Africa/Maputo') at time zone 'Africa/Maputo'`;
 
-export function criaEmpresas(sql, autoriza, { Erro, UUID }) {
+export function criaEmpresas(sql, autoriza, { Erro, UUID, agora }) {
   const inteiro = (v, min, max, erro) => { const n = Number(v); if (v === '' || v == null || !Number.isInteger(n) || n < min || n > max) throw new Erro(400, erro); return n; };
 
   async function empresasLista({ sessao }) {
@@ -40,13 +41,25 @@ export function criaEmpresas(sql, autoriza, { Erro, UUID }) {
     return { ok: (await sql`update call_ai.empresas set estado = ${estado} where id = ${id}`).count === 1 };
   }
 
+  /* documentos fictícios para testar a consulta; `ligar` cria-os de novo ou desliga a consulta */
+  async function empresaDocumentos({ sessao, id, ligar }) {
+    await autoriza(sessao);
+    if (!UUID.test(id ?? '')) throw new Erro(400, 'Pedido inválido.');
+    return await sql.begin(async q => {
+      const [e] = await q`select documentos from call_ai.empresas where id = ${id} for update`;
+      if (!e) throw new Erro(404, 'Esta empresa já não existe.');
+      if (typeof ligar === 'boolean') { if (ligar) await criaTeste(q, id, agora()); e.documentos = ligar ? 'teste' : null; await q`update call_ai.empresas set documentos = ${e.documentos} where id = ${id}`; }
+      return { documentos: e.documentos, lista: e.documentos ? await listaTeste(q, id) : [] };
+    });
+  }
+
   /* público, para quem tem o endereço da empresa */
   async function empresaPublica({ id }) {
     const [e] = UUID.test(id ?? '') ? await sql`select nome, oque from call_ai.empresas where id = ${id} and setor is null and estado <> 'suspensa'` : [];
     if (!e) throw new Erro(404, 'Esta empresa não está disponível.');
     return e;
   }
-  return { empresasLista, empresaGuarda, empresaEstado, empresaPublica };
+  return { empresasLista, empresaGuarda, empresaEstado, empresaDocumentos, empresaPublica };
 }
 
 /* a empresa que vai atender, se existir, estiver ativa e tiver minutos */

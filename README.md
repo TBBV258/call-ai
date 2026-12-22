@@ -18,6 +18,15 @@ Protótipo de atendimento telefónico com IA. A pessoa liga pelo navegador, fala
 Empresas de demonstração, preços, horários e instruções do agente: `setores.js`. As empresas clientes criam-se no SuperAdmin (`admin.html`, `empresas.js`) e atendem em `./?e=<id>`. Uma empresa suspensa, ou sem minutos no mês, deixa de ser atendida.
 A versão simples, por guião e sem IA, está em `simples.html`, `logica.js` e `motor.js`.
 
+## Consulta de documentos
+`documentos.js` responde ao estado de facturas, VDs e recibos, só de leitura.
+1. O cliente diz o número e o NUIT. Têm de bater certo na empresa da chamada; se não baterem, a resposta é sempre a mesma, para não revelar qual falhou.
+2. Segue um código de 6 algarismos por SMS para o telemóvel que a empresa tem registado. Vale 5 minutos e 3 tentativas. Enquanto é simulado, aparece na página de chamada e na área da equipa, e nunca passa pelo modelo.
+3. Com o código certo, o agente recebe a frase com o estado, os valores e as datas.
+
+Por agora os documentos são fictícios, com os números e estados da Walaka. Ligam-se por empresa no SuperAdmin, em "Documentos de teste". Para ligar à Walaka verdadeira, acrescenta-se uma fonte em `FONTES`, com a mesma função `procura`, e um serviço de SMS.
+Teste: `BD=postgres://... node --test testes/documentos.test.js`, com uma base de dados vazia.
+
 ## Segurança
 - Segredo no Supabase: `GEMINI_API_KEY` (também aceita o nome `Gemini API Key`).
 - As chaves públicas do Supabase não leem o esquema `call_ai`. Na área da equipa entra-se com uma conta do Supabase Auth do projeto recolixo, e só passam as contas listadas em `call_ai.admins`.

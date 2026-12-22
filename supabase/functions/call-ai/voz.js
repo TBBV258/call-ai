@@ -1,6 +1,7 @@
 /* Chamadas com voz em tempo real. O navegador fala diretamente com a Google através de um passe
    de uso único, criado aqui e preso a estas instruções. A chave nunca sai do servidor. */
 import { paraChamada } from './empresas.js';
+import { criaDocumentos } from './documentos.js';
 import { SETORES, propria, instrucoes, ferramentas, horas, limpa } from './setores.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
@@ -10,10 +11,13 @@ export const MINUTOS = 8;
 export function criaVoz(sql, chave, { Erro, UUID, agora, origemDe }) {
   const google = (caminho, corpo, ms = 8000) => fetch(API + caminho, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(ms) });
 
+  const documentos = criaDocumentos(sql, { agora });
+
   async function abrir({ setor, empresa, id }, ip) {
     if (!chave) throw new Erro(503, 'A voz com IA ainda não está ligada.');
     const cliente = await paraChamada(sql, Erro, UUID, { setor, id });
-    const s = setor === 'empresa' ? propria(cliente) : setor === 'propria' ? propria(empresa) : Object.hasOwn(SETORES, setor ?? '') ? SETORES[setor] : null;
+    const base = setor === 'empresa' ? propria(cliente) : setor === 'propria' ? propria(empresa) : Object.hasOwn(SETORES, setor ?? '') ? SETORES[setor] : null;
+    const s = base && { ...base, documentos: !!cliente?.documentos };
     if (!s) throw new Erro(400, setor === 'propria' ? 'Escreva o nome da empresa e alguma informação sobre ela.' : 'Setor inválido.');
     const origem = await origemDe(ip);
     const [n] = await sql`select count(*) filter (where origem = ${origem} and inicio > now() - interval '1 hour')::int as hora, count(*)::int as dia
@@ -36,7 +40,7 @@ export function criaVoz(sql, chave, { Erro, UUID, agora, origemDe }) {
     const { name } = await r.json();
     await sql`delete from call_ai.chamadas where inicio < now() - interval '30 days'`;
     const [x] = await sql`insert into call_ai.chamadas (origem, setor, empresa, empresa_id, estado) values (${origem}, ${setor}, ${s.nome}, ${cliente?.id ?? null}, '{}') returning id`;
-    return { id: x.id, passe: name, modelo: VOZ, empresa: s.nome, minutos: MINUTOS };
+    return { id: x.id, passe: name, modelo: VOZ, empresa: s.nome, minutos: MINUTOS, documentos: s.documentos };
   }
 
   async function chamada(q, id) {
@@ -44,6 +48,24 @@ export function criaVoz(sql, chave, { Erro, UUID, agora, origemDe }) {
     const [l] = await q`select * from call_ai.chamadas where id = ${id} and setor <> 'guiao' and inicio > now() - interval '15 minutes'`;
     if (!l) throw new Erro(404, 'Esta chamada já não está ativa.');
     return l;
+  }
+
+  const plano = t => String(t ?? '').normalize('NFD').replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim(), tel9 = t => String(t ?? '').replace(/\D/g, '').slice(-9);
+  async function repetido(tx, l, tipo, dados) {
+    const mesmo = r => ({ ok: true, numero: r.numero, tipo, resumo: r.dados.resumo, nota: 'já estava registado; usa este número' });
+    const aqui = (await tx`select numero, dados from call_ai.registos where chamada = ${l.id} and tipo = ${tipo} order by id`)
+      .find(r => plano(r.dados.nome) === plano(dados.nome) && r.dados.data === dados.data && r.dados.hora === dados.hora && (plano(r.dados.resumo) === plano(dados.resumo) || (tipo === 'marcacao' && dados.hora)));
+    if (aqui) return mesmo(aqui);
+    // pedido de retorno: um por telefone em 24 horas; se o assunto mudou, junta-se ao que já existe
+    const t = tel9(dados.telefone);
+    if (tipo !== 'recado' || t.length < 9 || !l.empresa_id) return null;
+    const [r] = await tx`select r.id, r.numero, r.dados, r.chamada from call_ai.registos r join call_ai.chamadas c on c.id = r.chamada
+      where c.empresa_id = ${l.empresa_id} and r.tipo = 'recado' and r.criado > now() - interval '1 day' and right(regexp_replace(r.dados->>'telefone', '\\D', '', 'g'), 9) = ${t} order by r.id desc limit 1`;
+    if (!r) return null;
+    const d = r.dados; if (!plano(d.resumo).includes(plano(dados.resumo))) d.resumo = limpa(`${d.resumo} | Depois: ${dados.resumo}`, 800);
+    if (r.chamada !== l.id) d.chamadas = [...new Set([...(d.chamadas ?? []), l.id])];
+    await tx`update call_ai.registos set dados = ${tx.json(d)} where id = ${r.id}`;
+    return mesmo({ ...r, dados: d });
   }
 
   /* pedidos do modelo que precisam da base de dados; os erros voltam ao modelo em palavras */
@@ -57,11 +79,16 @@ export function criaVoz(sql, chave, { Erro, UUID, agora, origemDe }) {
       const oc = Object.fromEntries((await ocupadas(sql, a.data)).map(x => [x.h, x.n])), livres = h.filter(x => (oc[x] ?? 0) < ag.lugares);
       return livres.length ? { data: a.data, livres } : { data: a.data, livres, nota: h.length ? 'dia cheio' : 'fechado nesse dia' };
     }
+    if (nome === 'consultar_documento') return documentos.consultar(l, a);
+    if (nome === 'confirmar_codigo') return documentos.confirmar(l, a);
     if (nome === 'registar') {
       const tipo = ['marcacao', 'pedido', 'avaria', 'recado'].includes(a.tipo) ? a.tipo : 'recado';
-      const dados = { resumo: limpa(a.resumo, 400), nome: limpa(a.nome, 80), telefone: limpa(a.telefone, 30), data: limpa(a.data, 10), hora: limpa(a.hora, 5) };
+      const dados = { resumo: limpa(a.resumo, 400), nome: limpa(a.nome, 80), telefone: limpa(a.telefone, 30) || l.tel, data: limpa(a.data, 10), hora: limpa(a.hora, 5) };
       if (!dados.resumo || !dados.nome) return { erro: 'faltam o resumo ou o nome' };
       return await sql.begin(async tx => {
+        // o modelo às vezes chama duas vezes, e o cliente às vezes liga de novo: não se cria outro
+        await tx`select pg_advisory_xact_lock(hashtext(${'call_ai registo' + (l.empresa_id ?? id)}))`;
+        const igual = await repetido(tx, l, tipo, dados); if (igual) return igual;
         const [{ n }] = await tx`select count(*)::int as n from call_ai.registos where chamada = ${id}`;
         if (n >= 5) return { erro: 'demasiados registos nesta chamada' };
         let quando = null;
@@ -112,7 +139,7 @@ export function criaVoz(sql, chave, { Erro, UUID, agora, origemDe }) {
     await chamada(sql, id); const { linhas, dados } = arruma(x);
     const [l] = await sql`update call_ai.chamadas set linhas = ${sql.json(linhas)}, dados = ${sql.json(dados)}, ultima = now(), fim = now() where id = ${id} and fim is null returning *`;
     if (!l) throw new Erro(409, 'Esta chamada já terminou.');
-    const reg = await sql`select tipo, numero, dados from call_ai.registos where chamada = ${id} order by id`;
+    const reg = await sql`select tipo, numero, dados from call_ai.registos where chamada = ${id} or dados->'chamadas' ? ${id} order by id`;
     const NOME = { marcacao: 'Marcação feita', pedido: 'Pedido registado', avaria: 'Avaria registada', recado: 'Recado anotado' };
     const resumo = {
       quem: reg.at(-1)?.dados.nome || dados.find(d => /^nome/i.test(d.campo))?.valor || 'Sem nome', tel: reg.at(-1)?.dados.telefone || '',
@@ -123,5 +150,7 @@ export function criaVoz(sql, chave, { Erro, UUID, agora, origemDe }) {
     await sql`update call_ai.chamadas set resumo = ${sql.json(resumo)} where id = ${id}`;
     return { resumo };
   }
-  return { abrir, ferramenta, guardar, fechar };
+  /* SMS simulado, para quem está a testar o ver na página */
+  const smsTeste = async ({ id }) => { await chamada(sql, id); return { sms: await documentos.smsTeste(id) }; };
+  return { abrir, ferramenta, guardar, fechar, smsTeste };
 }

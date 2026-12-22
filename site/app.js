@@ -42,7 +42,7 @@ class Chamada {
     this.estado('A ligar…');
     const micro = this.microfone().catch(e => { this.semMicro = e.name; });
     const p = await pede('abrir', { setor: setor[0], ...(setor[0] === 'empresa' && { id: setor[5] }), ...(setor[0] === 'propria' && { empresa: { nome: $('p-nome').value, oque: $('p-oque').value, factos: $('p-factos').value } }) });
-    this.id = p.id; $('empresa').textContent = p.empresa; await micro;
+    this.id = p.id; $('empresa').textContent = p.empresa; if (p.documentos) regista('Para testar documentos', 'Pergunte pela factura 12, com o NUIT 900 000 121. O código aparece aqui.'); await micro;
     if (this.semMicro) erro(this.semMicro === 'NotAllowedError' ? 'O microfone não está autorizado. Autorize-o junto ao endereço da página e ligue de novo, ou continue por escrito.' : 'Não consegui usar o microfone. Continue por escrito ou ligue outro.');
     if (this.fim) return;
     await new Promise((ok, ko) => {
@@ -104,9 +104,11 @@ class Chamada {
       else if (f.name === 'terminar_chamada') { this.acaba = true; if (this.falou) extra = { scheduling: 'SILENT' }; setTimeout(() => this.verifica(), 4000); }
       else if (f.name === 'passar_a_pessoa') { this.passou = String(a.motivo || 'Pedido do cliente').slice(0, 200); this.acaba = true; if (this.falou) extra = { scheduling: 'SILENT' }; setTimeout(() => this.verifica(), 4000); }
       else {
-        this.estado(f.name === 'ver_vagas' ? 'A ver a agenda' : 'A registar');
+        this.estado({ ver_vagas: 'A ver a agenda', consultar_documento: 'A procurar o documento', confirmar_codigo: 'A confirmar o código' }[f.name] || 'A registar');
         try { response = await pede('ferramenta', { id: this.id, nome: f.name, args: a }); } catch { response = { erro: 'o sistema não respondeu; oferece-te para anotar um recado' }; }
-        if (response.ok) regista({ marcacao: 'Marcação', pedido: 'Pedido', avaria: 'Avaria', recado: 'Recado' }[response.tipo] + ' ' + response.numero, response.resumo);
+        if (f.name === 'consultar_documento' && response.codigo_enviado) pede('smsTeste', { id: this.id }).then(x => { if (x.sms && !this.fim) regista('SMS para o cliente (simulado)', x.sms); }).catch(() => {});
+        if (response.frase) regista('Documento ' + response.numero, response.frase);
+        else if (response.ok) regista({ marcacao: 'Marcação', pedido: 'Pedido', avaria: 'Avaria', recado: 'Recado' }[response.tipo] + ' ' + response.numero, response.resumo);
       }
       return { id: f.id, name: f.name, response, ...extra };
     }))).filter(Boolean);

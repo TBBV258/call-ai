@@ -51,6 +51,14 @@ test('a chamada pode chegar já com a primeira fala', async () => {
   guiao = [texto('Para quantas pessoas?')]; const r = await liga(`k=${K}`, { SpeechResult: 'quero uma mesa', From: '+258840000000' }); assert.match(r.x, /quantas pessoas.*<\/Gather>/); assert.match(r.x, /n=2/);
   assert.deepStrictEqual((await ultima()).linhas.map(l => l.quem), ['Agente', 'Cliente', 'Agente']);
 });
+test('estado de uma factura ao telefone, com o código marcado no teclado', async () => {
+  const { criaTeste } = await import(path.join(raiz, 'supabase/functions/call-ai/documentos.js')), [{ id }] = await sql`update call_ai.empresas set documentos = 'teste' where setor = 'distribuidora' returning id`; await criaTeste(sql, id, new Date());
+  let r = await abre('&s=distribuidora'); guiao = [texto('Qual é o número e o NUIT?')]; r = await segue(r, 'quero saber da minha factura'); assert.match(JSON.stringify(pedidos.at(-1)), /consultar_documento/); assert.match(r.x, /input="dtmf speech"/);
+  guiao = [chama('consultar_documento', { tipo: 'FATURA', numero: '12', nuit: '900000121' }), texto('Que código recebeu?')]; r = await segue(r, 'doze, 900000121');
+  const cod = (await sql`select sms from call_ai.codigos order by id desc limit 1`)[0].sms.match(/\d{6}/)[0]; assert.ok(!JSON.stringify(pedidos.at(-1)).includes(cod));
+  guiao = [chama('confirmar_codigo', { codigo: cod }), texto('Faltam 7.450 meticais.')]; r = await liga(r.x.match(/action="[^"?]*\?([^"]*)/)[1].replaceAll('&amp;', '&'), { Digits: cod }); assert.match(r.x, /7\.450/);
+  assert.strictEqual(pedidos.at(-1).contents.at(-1).parts[0].functionResponse.response.em_falta, '7.450 MT');
+});
 test('silêncio e limite de passos', async () => {
   let r = await abre(); r = await segue(r); r = await segue(r); assert.match(r.x, /<Gather/); r = await segue(r); assert.match(r.x, /<Hangup/);
   r = await abre(); let n = 1; while (/<Gather/.test(r.x)) { guiao = [texto('Sim.')]; r = await segue(r, 'sim'); n++; } assert.ok(n <= 10, 'passos ' + n); assert.match(r.x, /limite/); await new Promise(r => setTimeout(r, 300));
