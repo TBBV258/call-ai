@@ -3,7 +3,7 @@ import { criaTeste, listaTeste } from './documentos.js';
 import { limpa, propria } from './setores.js';
 
 const PLANOS = ['Starter', 'Pro', 'Enterprise'], ESTADOS = ['ativa', 'teste', 'suspensa'];
-const MES = `date_trunc('month', now() at time zone 'Africa/Maputo') at time zone 'Africa/Maputo'`;
+export const MES = `date_trunc('month', now() at time zone 'Africa/Maputo') at time zone 'Africa/Maputo'`;
 
 export function criaEmpresas(sql, autoriza, { Erro, UUID, agora }) {
   const inteiro = (v, min, max, erro) => { const n = Number(v); if (v === '' || v == null || !Number.isInteger(n) || n < min || n > max) throw new Erro(400, erro); return n; };

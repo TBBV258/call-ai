@@ -22,8 +22,30 @@ function conta() {
   const fim = [];
   if (e.setor) fim.push(el('p', 'Empresa de demonstração. Suspender retira-a da página pública.', 'nada'));
   else { const url = new URL('./?e=' + e.id, location.href).href, c = el('button', null, 'bt nu'), t = el('span', 'Copiar link para ligar ao agente'); c.append(icone('link'), t); c.onclick = async () => { try { await navigator.clipboard.writeText(url); t.textContent = 'Link copiado'; } catch { prompt('Copie o link:', url); } setTimeout(() => { t.textContent = 'Copiar link para ligar ao agente'; }, 2000); }; fim.push(c); }
-  const doc = el('button', 'Documentos de teste', 'bt nu'), caixa = el('div'); doc.onclick = () => documentos(e, caixa); fim.push(doc, caixa);
+  const doc = el('button', 'Documentos de teste', 'bt nu'), caixa = el('div'); doc.onclick = () => documentos(e, caixa); const ac = el('button', 'Acesso da empresa', 'bt nu'), cx2 = el('div'); ac.onclick = () => acessos(e, cx2); fim.push(ac, cx2, doc, caixa);
   $('conta-emp').replaceChildren(topo, dl, ver, par, ...fim);
+}
+/* quem entra na área desta empresa; o link aparece uma vez e é o SuperAdmin que o envia */
+async function acessos(e, caixa, convite) {
+  const l = await tenta(() => equipa('acessosLista', { empresa: e.id })); if (!l) return;
+  const partes = [];
+  if (convite) {
+    const url = new URL('empresa.html#convite=' + convite, location.href).href, i = el('input'), r = el('label', 'Link para enviar à pessoa'), b = el('button', 'Copiar link', 'bt');
+    i.readOnly = true; i.value = url; i.onfocus = () => i.select(); r.append(i); b.type = 'button';
+    b.onclick = async () => { try { await navigator.clipboard.writeText(url); b.textContent = 'Link copiado'; } catch { i.focus(); } };
+    partes.push(r, b, el('p', 'Serve uma vez, durante 7 dias. Não volta a aparecer.', 'nada'));
+  }
+  for (const a of l) {
+    const d = el('div', null, 'acesso'), t = el('div'), p = el('div', null, 'par'), novo = el('button', 'Novo link', 'bt nu'), x = el('button', 'Remover', 'bt perigo'); let certeza = false;
+    t.append(el('b', a.email), el('small', !a.ativa ? (a.convite ? 'À espera que escolha a palavra-passe' : 'O link expirou') : a.ultima_entrada ? 'Entrou em ' + quando(a.ultima_entrada) : 'Ativo', 'nada'));
+    novo.onclick = async () => { const r = await tenta(() => equipa('acessoLink', { id: a.id })); if (r) acessos(e, caixa, r.convite); };
+    x.onclick = async () => { if (!certeza) { certeza = true; x.textContent = 'Remover mesmo?'; setTimeout(() => { certeza = false; x.textContent = 'Remover'; }, 3000); return; } if (await tenta(() => equipa('acessoApaga', { id: a.id }))) acessos(e, caixa); };
+    p.append(novo, x); d.append(t, p); partes.push(d);
+  }
+  const f = el('form', null, 'acesso'), i = el('input'), r = el('label', 'Email de quem vai entrar'), erro = el('p', null, 'mau'), b = el('button', 'Criar acesso', 'bt nu');
+  i.type = 'email'; i.required = true; i.maxLength = 160; r.append(i); f.append(r, erro, b);
+  f.onsubmit = async ev => { ev.preventDefault(); erro.textContent = ''; b.disabled = true; try { return acessos(e, caixa, (await equipa('acessoCria', { empresa: e.id, email: i.value })).convite); } catch (x) { if ([401, 403].includes(x.estado)) { sair(); $('msg').textContent = x.message; } else erro.textContent = x.message; } b.disabled = false; };
+  caixa.className = 'acessos'; caixa.replaceChildren(el('p', l.length ? 'Vê só as chamadas e os pedidos desta empresa.' : 'Ainda ninguém entra por esta empresa. Quem entrar vê só as chamadas e os pedidos dela.', 'nada'), ...partes, f);
 }
 /* documentos fictícios que o agente pode consultar nesta empresa */
 async function documentos(e, caixa, ligar) {

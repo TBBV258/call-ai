@@ -4,7 +4,7 @@ Protótipo de atendimento telefónico com IA. A pessoa liga pelo navegador, fala
 
 | Parte | Onde |
 | :-- | :-- |
-| Página de chamada, área da equipa e SuperAdmin (`site/`) | GitHub Pages, publicada a cada alteração em `main` |
+| Página de chamada, área da empresa, área da equipa e SuperAdmin (`site/`) | GitHub Pages, publicada a cada alteração em `main` |
 | Servidor (`supabase/functions/call-ai`) | Função do Supabase |
 | Dados (`supabase/migrations`) | Esquema `call_ai`, no projeto recolixo. Não usa outras tabelas |
 | Voz | Gemini Live, da Google |
@@ -26,6 +26,15 @@ A versão simples, por guião e sem IA, está em `simples.html`, `logica.js` e `
 
 Por agora os documentos são fictícios, com os números e estados da Walaka. Ligam-se por empresa no SuperAdmin, em "Documentos de teste". Para ligar à Walaka verdadeira, acrescenta-se uma fonte em `FONTES`, com a mesma função `procura`, e um serviço de SMS.
 Teste: `BD=postgres://... node --test testes/documentos.test.js`, com uma base de dados vazia.
+
+## Acesso de cada empresa
+Cada empresa cliente entra em `empresa.html` com contas próprias (`contas.js`, tabelas `contas` e `sessoes`). Não são contas do Supabase Auth, porque essas dariam entrada também no recolixo.
+1. No SuperAdmin, em "Acesso da empresa", cria-se o acesso com o email da pessoa. Sai um link de uso único, válido 7 dias, para lhe enviar.
+2. A pessoa abre o link e escolhe a palavra-passe. Para a trocar, cria-se um link novo.
+3. Só recebe as chamadas e os pedidos da sua empresa. A empresa sai da sessão guardada no servidor, nunca do pedido da página.
+
+Guardam-se apenas os resumos criptográficos da palavra-passe (PBKDF2), da sessão (12 horas) e do convite. Depois de 8 tentativas falhadas no mesmo email, a entrada para 15 minutos.
+Teste: `BD=postgres://... node --test testes/contas.test.js`, com uma base de dados vazia.
 
 ## Segurança
 - Segredo no Supabase: `GEMINI_API_KEY` (também aceita o nome `Gemini API Key`).

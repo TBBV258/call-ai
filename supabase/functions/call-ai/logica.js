@@ -1,5 +1,6 @@
 /* Regras das chamadas online. `sql` é o cliente postgres.js. */
 import Motor from './motor.js';
+import { criaContas } from './contas.js';
 import { criaEmpresas } from './empresas.js';
 import { criaVoz } from './voz.js';
 
@@ -96,6 +97,7 @@ export function cria(sql, chave, utilizador = async () => null) {
   const acoes = {
     ...criaVoz(sql, chave, { Erro, UUID, agora, origemDe }),
     ...criaEmpresas(sql, autoriza, { Erro, UUID, agora }),
+    ...criaContas(sql, autoriza, { Erro, UUID, origemDe }),
     dados: () => vista(Motor.seed(agora())),
     iniciar,
     dizer: ({ id, texto }) => {
