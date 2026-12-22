@@ -101,8 +101,8 @@ class Chamada {
     const r = (await Promise.all(fs.map(async f => {
       const a = f.args || {}; let response = { ok: true }, extra = {};
       if (f.name === 'captar') { capta(a.campo, a.valor); extra = { scheduling: 'SILENT' }; if (so) { this.presos.push({ id: f.id, name: f.name, response }); return null; } }
-      else if (f.name === 'terminar_chamada') { this.acaba = true; setTimeout(() => this.verifica(), 4000); }
-      else if (f.name === 'passar_a_pessoa') { this.passou = String(a.motivo || 'Pedido do cliente').slice(0, 200); this.acaba = true; setTimeout(() => this.verifica(), 4000); }
+      else if (f.name === 'terminar_chamada') { this.acaba = true; if (this.falou) extra = { scheduling: 'SILENT' }; setTimeout(() => this.verifica(), 4000); }
+      else if (f.name === 'passar_a_pessoa') { this.passou = String(a.motivo || 'Pedido do cliente').slice(0, 200); this.acaba = true; if (this.falou) extra = { scheduling: 'SILENT' }; setTimeout(() => this.verifica(), 4000); }
       else {
         this.estado(f.name === 'ver_vagas' ? 'A ver a agenda' : 'A registar');
         try { response = await pede('ferramenta', { id: this.id, nome: f.name, args: a }); } catch { response = { erro: 'o sistema não respondeu; oferece-te para anotar um recado' }; }
