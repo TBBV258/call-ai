@@ -15,7 +15,7 @@ function escolhe(s) {
   setor = s; for (const b of $('setores').children) b.setAttribute('aria-pressed', b.dataset.s === s[0]);
   $('descricao').textContent = s[4]; $('dica').textContent = 'Microfone em espera. Prima "Ligar agora" para iniciar.';
   $('propria').hidden = s[0] !== 'propria'; $('empresa').textContent = s[2]; $('estado').textContent = 'Pronto para atender'; $('relogio').textContent = '0:00';
-  const v = el('div', null, 'vazio'); v.append(el('b', 'Ligue e experimente dizer'), el('p', `"${s[3]}"`)); $('conversa').replaceChildren(v); document.querySelector('.fone').classList.add('parado');
+  const v = el('div', null, 'vazio'); v.append(el('b', 'Ligue e experimente dizer'), el('p', `“${s[3]}”`)); $('conversa').replaceChildren(v); document.querySelector('.fone').classList.add('parado');
   $('dados').replaceChildren(); $('registo').replaceChildren(); $('sem-dados').hidden = $('sem-registo').hidden = false; erro();
 }
 $('setores').append(...SETORES.map(s => { const b = el('button', s[1]); b.type = 'button'; b.dataset.s = s[0]; b.onclick = () => escolhe(s); return b; }));
@@ -153,5 +153,6 @@ escolhe(setor);
 const cliente = new URLSearchParams(location.search).get('e');
 if (cliente) pede('empresaPublica', { id: cliente }).then(e => {
   const s = ['empresa', e.nome, e.nome, 'Pergunte o que um cliente perguntaria.', e.oque, cliente], b = el('button', e.nome); b.type = 'button'; b.dataset.s = 'empresa'; b.onclick = () => escolhe(s);
+  $('chama').textContent = 'Ligue para ' + e.nome;
   if (!ch) { $('setores').prepend(b); escolhe(s); }
 }).catch(e => erro(e.message));

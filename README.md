@@ -9,6 +9,9 @@ Protótipo de atendimento telefónico com IA. A pessoa liga pelo navegador, fala
 | Dados (`supabase/migrations`) | Esquema `call_ai`, no projeto recolixo. Não usa outras tabelas |
 | Voz | Gemini Live, da Google |
 
+## Página inicial
+`inicio.js` e `inicio.css` desenham a chamada de exemplo que avança com o deslocamento da página (falas e tempos em `FALAS`). A chamada verdadeira continua em `app.js`. Em `./?e=<id>` o exemplo não aparece e a página abre logo na chamada.
+
 ## Como funciona uma chamada
 1. A página pede para abrir a chamada (`voz.js`). O servidor cria um passe de uso único da Google, já preso às instruções da empresa. A chave nunca chega ao navegador.
 2. O navegador fala diretamente com a Google em tempo real.
